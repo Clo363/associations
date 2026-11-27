@@ -45,6 +45,7 @@ const T = {
     baseLabel: 'Слова в лиге', levelLabel: 'Сложность', anyLevel: 'Любая',
     packLabel: 'Набор слов', allPacks: 'Все наборы', pack: 'Набор', onlyPack: 'Только набор',
     packsLabel: 'Наборы слов', packsHint: 'Снимите наборы, которые все уже прошли.',
+    pack1: 'Набор 1', newWords: 'Новые слова',
     packHint: 'Пройденные слова не повторяются. Если прогресс потерялся, выберите только новый набор.',
     newPack: 'Новый набор: +{n} новых слов! Выбрать набор можно в настройках.',
     rate: 'Оцените подсказки: удачные 👍, неудачные 👎', like: 'Нравится', dislike: 'Не нравится',
@@ -91,6 +92,7 @@ const T = {
     baseLabel: 'Слова в лізі', levelLabel: 'Складність', anyLevel: 'Будь-яка',
     packLabel: 'Набір слів', allPacks: 'Усі набори', pack: 'Набір', onlyPack: 'Лише набір',
     packsLabel: 'Набори слів', packsHint: 'Зніміть набори, які всі вже пройшли.',
+    pack1: 'Набір 1', newWords: 'Нові слова',
     packHint: 'Пройдені слова не повторюються. Якщо прогрес загубився, оберіть лише новий набір.',
     newPack: 'Новий набір: +{n} нових слів! Обрати набір можна в налаштуваннях.',
     rate: 'Оцініть підказки: вдалі 👍, невдалі 👎', like: 'Подобається', dislike: 'Не подобається',
@@ -233,7 +235,16 @@ const packOf = p => p.pack || 1;
 /** Pack numbers present in a loaded base, e.g. [1, 2]. */
 const packsIn = base => [...new Set((S.data[base] || []).map(packOf))].sort((a, b) => a - b);
 /** Pack filter in effect: the league's, or the player's choice in free play (0 = all packs). */
-const packFilter = () => (packsIn(curBase()).includes(S.pack) ? S.pack : 0);
+/** Players see two groups: pack 1 and NEW = all later packs, including ones added in the future. */
+const NEW = -1;
+const LEAGUE_NEW = 2000;
+const newPacks = () => packsIn(curBase()).filter(k => k > 1);
+/** Free play choice: 0 = all, 1 = pack 1, NEW = new words (old saved choices of pack 2+ mean NEW). */
+const packFilter = () => {
+  if (packsIn(curBase()).length < 2) return 0;
+  if (S.pack === 1) return 1;
+  return S.pack === NEW || S.pack > 1 ? NEW : 0;
+};
 /** League pack setting -> set of packs, or null for all: 0 = all, N = only pack N, 1000 + bitmask = several. */
 const decodePacks = v => {
   if (!v) return null;
@@ -247,7 +258,8 @@ const encodePacks = (chosen, available) => {
 };
 /** Packs allowed now (null = all): the league's choice, or the player's in free play. */
 const allowedPacks = () => {
-  const set = S.league ? decodePacks(S.league.packs || 0) : (packFilter() ? new Set([packFilter()]) : null);
+  const k = S.league ? S.league.packs || 0 : packFilter();
+  const set = k === NEW || k === LEAGUE_NEW ? new Set(newPacks()) : S.league ? decodePacks(k) : (k ? new Set([k]) : null);
   if (!set) return null;
   const has = packsIn(curBase()).filter(k => set.has(k));
   return has.length ? new Set(has) : null;
@@ -746,9 +758,9 @@ function viewSettings() {
     h += `<h2>${esc(x.audience)}</h2>` + seg([[x.adults], [x.kids, x.kidsNote]], S.aud === 'adult' ? 0 : 1, 'setAud');
     const packs = packsIn(curBase());
     if (packs.length > 1) {
-      const opts = [0, ...packs];
+      const opts = [0, 1, NEW];
       h += `<h2>${esc(x.packLabel)}</h2>` +
-        seg(opts.map(k => [k ? `${x.pack} ${k}` : x.allPacks]), opts.indexOf(packFilter()), 'setPack') +
+        seg([[x.allPacks], [x.pack1], [x.newWords]], opts.indexOf(packFilter()), 'setPack') +
         `<p class="hint">${esc(x.packHint)}</p>`;
     }
   }
@@ -791,7 +803,7 @@ function viewLeague() {
     const formBase = S.form.base || curBase();
     const baseIdx = LEAGUE_BASES.indexOf(formBase);
     const createPacks = packsIn(formBase);
-    const chosen = S.form.packSel || new Set(createPacks);
+    const chosen = S.form.packSel || new Set([1, 2]);
     return h + `<p class="muted">${esc(x.leagueIntro)}</p>
       <div class="panel"><h2>${esc(x.createLeague)}</h2>
         ${input('lname', x.leagueName, 'maxlength="40"')}
@@ -801,8 +813,8 @@ function viewLeague() {
         <p class="label">${esc(x.levelLabel)}</p>
         <div class="grid2">${[0, 1, 2, 3].map(lv =>
           `<button class="opt${lv === S.form.level ? ' on' : ''}" data-a="pickLevel" data-v="${lv}">${esc(levelText(x, lv))}</button>`).join('')}</div>
-        ${createPacks.length > 1 ? `<p class="label">${esc(x.packsLabel)}</p><div class="grid2">${createPacks.map(k =>
-          `<button class="opt${chosen.has(k) ? ' on' : ''}" data-a="togglePack" data-v="${k}">${chosen.has(k) ? '✓ ' : ''}${esc(x.pack)} ${k}</button>`).join('')}</div>
+        ${createPacks.length > 1 ? `<p class="label">${esc(x.packsLabel)}</p><div class="grid2">${[[1, x.pack1], [2, x.newWords]].map(([k, label]) =>
+          `<button class="opt${chosen.has(k) ? ' on' : ''}" data-a="togglePack" data-v="${k}">${chosen.has(k) ? '✓ ' : ''}${esc(label)}</button>`).join('')}</div>
           <p class="hint">${esc(x.packsHint)}</p>` : ''}
         ${input('name', x.yourName, 'maxlength="30" autocomplete="nickname"')}
         ${isFamily(formBase) ? rolePicker(x) : ''}
@@ -817,7 +829,7 @@ function viewLeague() {
   }
 
   const L = S.league;
-  h += `<h2 class="lname">${esc(L.name)}</h2><p class="muted">${esc(BASE_NAMES[L.base])} · ${esc(levelText(x, fixedLevel()))}${decodePacks(L.packs) ? ` · ${esc(decodePacks(L.packs).size > 1 ? x.packsLabel : x.pack)} ${[...decodePacks(L.packs)].join(', ')}` : ''} · ${esc(x.code)}: <b>${esc(L.code)}</b></p>
+  h += `<h2 class="lname">${esc(L.name)}</h2><p class="muted">${esc(BASE_NAMES[L.base])} · ${esc(levelText(x, fixedLevel()))}${L.packs === LEAGUE_NEW ? ` · ${esc(x.newWords)}` : decodePacks(L.packs) ? ` · ${esc(decodePacks(L.packs).size > 1 ? x.packsLabel : x.pack)} ${[...decodePacks(L.packs)].join(', ')}` : ''} · ${esc(x.code)}: <b>${esc(L.code)}</b></p>
     <div class="actions two"><button class="btn tonal" data-a="invite">${esc(x.invite)}</button>
     <button class="btn filled" data-a="back">${esc(x.play)}</button></div>`;
   if (S.toast) h += `<p class="hint center-text">${esc(S.toast)}</p>`;
@@ -947,15 +959,13 @@ const actions = {
   pickLevel: v => { S.form.level = Number(v); },
   pickRole: v => { S.form.role = v; },
   togglePack: v => {
-    const all = packsIn(S.form.base || curBase());
-    const set = new Set(S.form.packSel || all);
+    const set = new Set(S.form.packSel || [1, 2]);
     const k = Number(v);
     if (set.has(k)) set.delete(k); else set.add(k);
     if (set.size) S.form.packSel = set; // at least one pack stays selected
   },
   setPack: v => {
-    const opts = [0, ...packsIn(curBase())];
-    S.pack = opts[Number(v)] || 0; store.set('pack', S.pack);
+    S.pack = [0, 1, NEW][Number(v)] || 0; store.set('pack', S.pack);
     const lv = [S.level, 1, 2, 3].find(l => pool().some(p => p.level === l));
     if (lv && lv !== S.level) { S.level = lv; store.set('level', lv); }
     loadCurrent();
@@ -969,7 +979,9 @@ const actions = {
     busy(async () => {
       const base = S.form.base || curBase();
       const avail = packsIn(base);
-      const code = await createLeagueDoc(lname, base, S.form.level, encodePacks(S.form.packSel || new Set(avail), avail), name);
+      const sel = S.form.packSel || new Set([1, 2]);
+      const packs = avail.length < 2 || (sel.has(1) && sel.has(2)) ? 0 : sel.has(1) ? 1 : LEAGUE_NEW;
+      const code = await createLeagueDoc(lname, base, S.form.level, packs, name);
       await joinLeague(code, name, S.form.role);
       openLeagueScreen();
     });
