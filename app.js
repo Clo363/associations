@@ -6,7 +6,7 @@ const T = {
   ru: {
     appName: 'Ассоциации', whoPlays: 'Кто играет?', adults: 'Взрослые', kids: 'Дети',
     kidsNote: 'около 10 лет', adultsNote: 'литература, кино, поговорки',
-    levels: ['Лёгкий', 'Средний', 'Сложный'],
+    levels: ['Обычный', 'Обычный', 'Сложный'],
     openFifth: 'Открыть доп. подсказку', openExtra: 'Открыть', fifthLabel: 'доп. подсказка', letter: 'Буква', clear: 'Стереть',
     giveUp: 'Сдаться', giveUpConfirm: 'Показать ответ? Очков за это слово не будет, серия прервётся.',
     cancel: 'Отмена', reward: 'Награда за слово', wrong: 'Не то слово, попробуйте ещё',
@@ -24,11 +24,11 @@ const T = {
     score: 'Очки', streak: 'Серия', resetAll: 'Сбросить весь прогресс',
     resetAllConfirm: 'Очки и все отметки о пройденных словах будут удалены. Результаты в лигах останутся.', reset: 'Сбросить',
     howToPlay: 'Как играть', back: 'Назад',
-    rules: 'Четыре слова связаны с загаданным словом, и каждое — со своей стороны: через другое значение, ' +
+    rules: 'Пять слов связаны с загаданным словом, и каждое — со своей стороны: через другое значение, ' +
       'поговорку, сказку или фильм, признак. Соберите ответ из букв внизу; лишние буквы — для хитрости.\n\n' +
-      'Если трудно — откройте 5-ю подсказку или букву, но награда станет меньше. ' +
+      'Если трудно — откройте дополнительную подсказку или букву, но награда станет меньше. ' +
       'Слова, угаданные подряд без подсказок, дают бонус серии.\n\n' +
-      'Уровень сложности можно менять в любой момент; пройденные слова не повторяются.\n\n' +
+      'Сложность (обычная или сложная) можно менять в любой момент, сложные слова дают вдвое больше очков. Цвет подсказок показывает разные значения слова; пройденные слова не повторяются.\n\n' +
       'На iPhone: «Поделиться» → «На экран „Домой“», и игра будет открываться как приложение.',
     league: 'Лига', leagueIntro: 'Соревнуйтесь с друзьями: все участники лиги проходят одни и те же слова в одном порядке, а в таблице видно, кто как угадал.',
     createLeague: 'Создать лигу', joinLeague: 'Войти в лигу по коду', leagueName: 'Название лиги',
@@ -53,7 +53,7 @@ const T = {
   uk: {
     appName: 'Асоціації', whoPlays: 'Хто грає?', adults: 'Дорослі', kids: 'Діти',
     kidsNote: 'близько 10 років', adultsNote: 'література, кіно, приказки',
-    levels: ['Легкий', 'Середній', 'Складний'],
+    levels: ['Звичайний', 'Звичайний', 'Складний'],
     openFifth: 'Відкрити дод. підказку', openExtra: 'Відкрити', fifthLabel: 'дод. підказка', letter: 'Літера', clear: 'Стерти',
     giveUp: 'Здатися', giveUpConfirm: 'Показати відповідь? Балів за це слово не буде, серія перерветься.',
     cancel: 'Скасувати', reward: 'Нагорода за слово', wrong: 'Не те слово, спробуйте ще',
@@ -71,11 +71,11 @@ const T = {
     score: 'Бали', streak: 'Серія', resetAll: 'Скинути весь прогрес',
     resetAllConfirm: 'Бали та всі позначки про пройдені слова буде видалено. Результати в лігах залишаться.', reset: 'Скинути',
     howToPlay: 'Як грати', back: 'Назад',
-    rules: 'Чотири слова пов\'язані із загаданим словом, і кожне — зі свого боку: через інше значення, ' +
+    rules: 'П\'ять слів пов\'язані із загаданим словом, і кожне — зі свого боку: через інше значення, ' +
       'приказку, казку чи фільм, ознаку. Складіть відповідь з літер унизу; зайві літери — для хитрощів.\n\n' +
-      'Якщо важко — відкрийте 5-ту підказку або літеру, але нагорода стане меншою. ' +
+      'Якщо важко — відкрийте додаткову підказку або літеру, але нагорода стане меншою. ' +
       'Слова, вгадані поспіль без підказок, дають бонус серії.\n\n' +
-      'Рівень складності можна змінювати будь-коли; пройдені слова не повторюються.\n\n' +
+      'Складність (звичайну чи складну) можна змінювати будь-коли, складні слова дають удвічі більше балів. Колір підказок показує різні значення слова; пройдені слова не повторюються.\n\n' +
       'На iPhone: «Поділитися» → «На початковий екран», і гра відкриватиметься як застосунок.',
     league: 'Ліга', leagueIntro: 'Змагайтеся з друзями: усі учасники ліги проходять ті самі слова в одному порядку, а в таблиці видно, хто як вгадав.',
     createLeague: 'Створити лігу', joinLeague: 'Увійти в лігу за кодом', leagueName: 'Назва ліги',
@@ -139,11 +139,15 @@ const POOL = {
 /** Leagues created from this moment use the smaller series bonus. */
 const STREAK_V2 = 1792758808000;
 
+// Two difficulty levels: 1 = normal, 3 = hard (2 = the old medium level; old league results may still carry it).
+const LEVELS = [1, 3];
+const normLv = lv => (lv === 3 ? 3 : lv ? 1 : 0);
+
 const Scoring = {
-  base: lv => lv * 10,
-  fifthCost: lv => Math.floor(lv * 1.5),
-  letterCost: lv => Math.floor(lv * 1.5),
-  minReward: lv => lv,
+  base: lv => (lv === 3 ? 30 : 15),
+  fifthCost: lv => Math.floor(Scoring.base(lv) * 0.15),
+  letterCost: lv => Math.floor(Scoring.base(lv) * 0.15),
+  minReward: lv => Math.max(1, Math.floor(Scoring.base(lv) / 10)),
   wordReward(lv, fifth, letters) {
     const r = this.base(lv) - (fifth ? this.fifthCost(lv) : 0) - letters * this.letterCost(lv);
     return Math.max(this.minReward(lv), r);
@@ -188,7 +192,7 @@ const ns = () => (S.league ? `L_${S.league.code}_${S.league.me.key}` : curBase()
 const lresKey = L => `lres_${L.code}_${L.me.key}`;
 const dirtyKey = L => `ldirty_${L.code}_${L.me.key}`;
 /** Difficulty fixed by the league creator (1..3), or 0 when players switch freely. */
-const fixedLevel = () => (S.league && S.league.level) || 0;
+const fixedLevel = () => normLv(S.league && S.league.level);
 const levelText = (x, lv) => (lv ? x.levels[lv - 1] : x.anyLevel);
 const all = () => S.data[curBase()] || [];
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -282,7 +286,7 @@ const leagueOrder = lv => {
 
 async function openBase() {
   const key = curBase();
-  S.level = fixedLevel() || store.get('level', 1);
+  S.level = fixedLevel() || normLv(store.get('level', 1));
   document.documentElement.lang = S.lang;
   if (S.league) {
     S.lres = store.get(lresKey(S.league), {});
@@ -306,7 +310,7 @@ async function openBase() {
 function loadCurrent() {
   // The chosen packs may have no words on this level (e.g. pack 2 is hard only): move to a level that has some.
   if (!pool().some(p => p.level === S.level)) {
-    const lv = [1, 2, 3].find(l => pool().some(p => p.level === l));
+    const lv = LEVELS.find(l => pool().some(p => p.level === l));
     if (lv) S.level = lv;
   }
   const list = pool().filter(p => p.level === S.level);
@@ -718,7 +722,7 @@ function viewOnboard() {
 
 /** Difficulty as 1–3 rising bars. */
 const lvIcon = lv => '<svg class="lvi" viewBox="0 0 18 16" width="18" height="16">' +
-  [1, 2, 3].map(i => `<rect x="${(i - 1) * 6}" y="${16 - i * 5}" width="4" height="${i * 5}" rx="1"${i > lv ? ' opacity=".28"' : ''}/>`).join('') + '</svg>';
+  [1, 2].map(i => `<rect x="${(i - 1) * 7 + 2}" y="${16 - i * 7}" width="5" height="${i * 7}" rx="1"${i > (lv === 3 ? 2 : 1) ? ' opacity=".28"' : ''}/>`).join('') + '</svg>';
 
 /** Small level chip in the top bar; tapping it opens a menu with the levels and progress. */
 function levelChip(x) {
@@ -727,8 +731,8 @@ function levelChip(x) {
     `${lvIcon(S.level)}<span>${d}/${n}</span></button>`;
   if (!S.lvMenu || fixedLevel()) return chip;
   // Hide levels that have no words in the selected packs (e.g. a pack of hard words only).
-  const withWords = [1, 2, 3].filter(lv => counts(lv)[1] > 0);
-  const lvls = withWords.length ? withWords : [1, 2, 3];
+  const withWords = LEVELS.filter(lv => counts(lv)[1] > 0);
+  const lvls = withWords.length ? withWords : LEVELS;
   return chip + '<div class="scrim" data-a="lvMenu"></div><div class="lvmenu">' + lvls.map(lv => {
     const [dd, nn] = counts(lv);
     return `<button class="${lv === S.level ? 'on' : ''}" data-a="pickLv" data-v="${lv}">${lvIcon(lv)}<b>${esc(x.levels[lv - 1])}</b><small>${dd}/${nn}</small></button>`;
@@ -832,7 +836,7 @@ function viewSettings() {
     }
   }
   h += `<h2>${esc(x.progress)}</h2>`;
-  for (const lv of [1, 2, 3]) {
+  for (const lv of LEVELS) {
     const [d, n] = counts(lv);
     h += `<div class="row"><span>${esc(x.levels[lv - 1])}: ${d} / ${n}</span>` +
       (S.league ? '' : `<button class="btn text" data-a="replay" data-v="${lv}"${d ? '' : ' disabled'}>${esc(x.replayShort)}</button>`) +
@@ -878,7 +882,7 @@ function viewLeague() {
         <div class="grid2">${LEAGUE_BASES.map((b, i) =>
           `<button class="opt${i === baseIdx ? ' on' : ''}" data-a="pickBase" data-v="${b}">${esc(BASE_NAMES[b])}</button>`).join('')}</div>
         <p class="label">${esc(x.levelLabel)}</p>
-        <div class="grid2">${[0, 1, 2, 3].map(lv =>
+        <div class="grid2">${[0, ...LEVELS].map(lv =>
           `<button class="opt${lv === S.form.level ? ' on' : ''}" data-a="pickLevel" data-v="${lv}">${esc(levelText(x, lv))}</button>`).join('')}</div>
         ${createPacks.length > 1 ? `<p class="label">${esc(x.packsLabel)}</p><div class="grid2">${[[1, x.pack1], [2, x.newWords]].map(([k, label]) =>
           `<button class="opt${chosen.has(k) ? ' on' : ''}" data-a="togglePack" data-v="${k}">${chosen.has(k) ? '✓ ' : ''}${esc(label)}</button>`).join('')}</div>
@@ -913,14 +917,14 @@ function viewLeague() {
       const solved = s.lv[0] + s.lv[1] + s.lv[2];
       return `<div class="prow${me ? ' me' : ''}"><span class="rank">${i + 1}</span>
         <div class="pname"><b>${p.role === 'kids' && isFamily(L.base) ? '🧒 ' : ''}${esc(p.name)}${me ? ` <small>(${esc(x.you)})</small>` : ''}</b>
-        <small>${(fixedLevel() ? [fixedLevel()] : [1, 2, 3]).map(lv => `${esc(fixedLevel() ? x.levels[lv - 1] : x.levels[lv - 1].slice(0, 3))} ${s.lv[lv - 1]}`).join(' · ')}` +
+        <small>${(fixedLevel() ? [fixedLevel()] : LEVELS).map(lv => `${esc(fixedLevel() ? x.levels[lv - 1] : x.levels[lv - 1].slice(0, 3))} ${lv === 3 ? s.lv[2] : s.lv[0] + s.lv[1]}`).join(' · ')}` +
         `${solved ? ` · ${Math.round(100 * s.clean / solved)}% ${esc(x.clean)}` : ''}${s.gave ? ` · 🏳️${s.gave}` : ''}</small></div>
         <span class="ppts">${s.pts}</span></div>`;
     }).join('') + '</div>';
   } else {
     if (fixedLevel()) S.lv.level = fixedLevel();
-    else h += seg([1, 2, 3].map(lv => [x.levels[lv - 1]]), S.lv.level - 1, 'lwlevel');
-    const order = leagueOrder(S.lv.level);
+    else h += seg(LEVELS.map(lv => [x.levels[lv - 1]]), LEVELS.indexOf(normLv(S.lv.level)), 'lwlevel');
+    const order = leagueOrder(normLv(S.lv.level));
     let last = -1;
     order.forEach((w, i) => { if (players.some(p => p.results[w.answer])) last = i; });
     if (last < 0) {
@@ -1073,7 +1077,7 @@ const actions = {
   obCode: () => { S.screen = 'league'; S.invite = null; S.formError = ''; },
   invite: () => { doInvite(); },
   ltab: v => { S.lv.tab = v === '0' ? 'table' : 'words'; },
-  lwlevel: v => { S.lv.level = Number(v) + 1; },
+  lwlevel: v => { S.lv.level = LEVELS[Number(v)]; },
   lrefresh: () => { loadLeagueView(); },
   askLeave: () => { S.dialog = 'leave'; },
   confirmLeave: () => {
