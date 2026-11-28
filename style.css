@@ -177,3 +177,22 @@ h2 { font-size: 18px; margin: 20px 0 8px; }
 .ex-text { flex: 1; min-width: 0; }
 .ex-vote { display: flex; flex-direction: column; gap: 6px; }
 .ex-vote .vote { width: 40px; height: 36px; font-size: 18px; }
+
+/* meaning groups: clues pointing at the same meaning of the word share a colour */
+:root { --m0: #e7e0ff; --on-m0: #1e1060; --m1: #d3f1e4; --on-m1: #0b3d2a; --m2: #ffe1cc; --on-m2: #4a2100; --m3: #d6e8ff; --on-m3: #0b2a4f; }
+@media (prefers-color-scheme: dark) {
+  :root { --m0: #3a2896; --on-m0: #e7e0ff; --m1: #1d5a42; --on-m1: #d3f1e4; --m2: #6b3a12; --on-m2: #ffe1cc; --m3: #1f4778; --on-m3: #d6e8ff; }
+}
+.clue.m0 { background: var(--m0); color: var(--on-m0); }
+.clue.m1 { background: var(--m1); color: var(--on-m1); }
+.clue.m2 { background: var(--m2); color: var(--on-m2); }
+.clue.m3 { background: var(--m3); color: var(--on-m3); }
+.clue { position: relative; }
+.clue .tag { position: absolute; top: 4px; right: 8px; font-size: 11px; font-weight: 700; opacity: .7; }
+.meaning-hint { text-align: center; margin: -4px 0 6px; }
+.ex.stripe { border-left: 6px solid transparent; }
+.ex.stripe.m0 { border-left-color: var(--m0); }
+.ex.stripe.m1 { border-left-color: #2e9d6e; }
+.ex.stripe.m2 { border-left-color: #e08a3c; }
+.ex.stripe.m3 { border-left-color: #3b7dd8; }
+.ex.stripe.m0 { border-left-color: #7b61e0; }

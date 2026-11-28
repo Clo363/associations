@@ -45,7 +45,7 @@ const T = {
     baseLabel: 'Слова в лиге', levelLabel: 'Сложность', anyLevel: 'Любая',
     packLabel: 'Набор слов', allPacks: 'Все наборы', pack: 'Набор', onlyPack: 'Только набор',
     packsLabel: 'Наборы слов', packsHint: 'Снимите наборы, которые все уже прошли.',
-    pack1: 'Набор 1', newWords: 'Новые слова',
+    pack1: 'Набор 1', newWords: 'Новые слова', meaningHint: 'Цвет подсказки = значение слова: у этого слова их несколько', extraTag: 'доп.',
     packHint: 'Пройденные слова не повторяются. Если прогресс потерялся, выберите только новый набор.',
     newPack: 'Новый набор: +{n} новых слов! Выбрать набор можно в настройках.',
     rate: 'Оцените подсказки: удачные 👍, неудачные 👎', like: 'Нравится', dislike: 'Не нравится',
@@ -92,7 +92,7 @@ const T = {
     baseLabel: 'Слова в лізі', levelLabel: 'Складність', anyLevel: 'Будь-яка',
     packLabel: 'Набір слів', allPacks: 'Усі набори', pack: 'Набір', onlyPack: 'Лише набір',
     packsLabel: 'Набори слів', packsHint: 'Зніміть набори, які всі вже пройшли.',
-    pack1: 'Набір 1', newWords: 'Нові слова',
+    pack1: 'Набір 1', newWords: 'Нові слова', meaningHint: 'Колір підказки = значення слова: у цього слова їх кілька', extraTag: 'дод.',
     packHint: 'Пройдені слова не повторюються. Якщо прогрес загубився, оберіть лише новий набір.',
     newPack: 'Новий набір: +{n} нових слів! Обрати набір можна в налаштуваннях.',
     rate: 'Оцініть підказки: вдалі 👍, невдалі 👎', like: 'Подобається', dislike: 'Не подобається',
@@ -596,6 +596,9 @@ async function busy(fn) {
 // ------------------------------------------------------------------ feedback
 
 /** Local key of a vote on clue i of a puzzle. */
+/** True when the clues point at different meanings of the answer (they carry meaning groups "m"). */
+const hasMeanings = p => new Set(p.clues.map(c => c.m || 0)).size > 1;
+
 const voteKey = (p, i) => `${p._base || curBase()}|${p.answer}|${i}`;
 
 /** Likes/dislikes on the result screen; kept locally and sent to the server (queued when offline). */
@@ -701,12 +704,15 @@ function viewGame() {
   }
   if (!p) return h + '</div>';
 
-  const clue = (c, extra) => `<div class="clue${extra ? ' extra' : ''}${extra && S.popExtra ? ' pop' : ''}${c.w.length > 11 ? ' small' : ''}">${esc(cap(c.w))}</div>`;
+  const multi = hasMeanings(p);
+  const clue = (c, extra) => `<div class="clue${multi ? ` m${c.m || 0}` : extra ? ' extra' : ''}${extra && S.popExtra ? ' pop' : ''}${c.w.length > 11 ? ' small' : ''}">` +
+    `${extra && multi ? `<span class="tag">${esc(x.extraTag)}</span>` : ''}${esc(cap(c.w))}</div>`;
   const last = p.clues.length - 1;
   // Two columns: the main clues, then the extra clue in the last cell (a closed card until opened).
   const closed = `<button class="clue closed" data-a="fifth">${esc(x.openExtra)}<small>−${Scoring.fifthCost(p.level)}</small></button>`;
   h += '<div class="clues">' + p.clues.slice(0, last).map(c => clue(c, false)).join('') +
-    (S.fifth ? clue(p.clues[last], true) : closed) + '</div>';
+    (S.fifth ? clue(p.clues[last], true) : closed) + '</div>' +
+    (multi ? `<p class="hint meaning-hint">${esc(x.meaningHint)}</p>` : '');
   h += `<div class="grow"></div><div class="reward">${esc(x.reward)}: ${Scoring.wordReward(p.level, S.fifth, S.locked.size)}</div>`;
   h += `<div class="slots${S.wrong ? ' wrong' : ''}" id="slots" style="--n:${S.ans.length}">` + S.slots.map((id, i) =>
     `<button class="slot${id !== null ? ' filled' : ''}${S.locked.has(i) ? ' locked' : ''}" data-a="slot" data-v="${i}">` +
@@ -741,7 +747,8 @@ function viewResult() {
   const votes = store.get('votes', {});
   h += `<h2>${esc(x.whyClues)}</h2><p class="hint">${esc(x.rate)}</p>` + p.clues.map((c, i) => {
     const v = votes[voteKey(p, i)] || 0;
-    return `<div class="ex${i === p.clues.length - 1 ? ' extra' : ''}"><div class="ex-text"><b>${esc(cap(c.w))}</b>` +
+    const stripe = hasMeanings(p) ? ` stripe m${c.m || 0}` : '';
+    return `<div class="ex${i === p.clues.length - 1 ? ' extra' : ''}${stripe}"><div class="ex-text"><b>${esc(cap(c.w))}</b>` +
       `${i === p.clues.length - 1 ? `<small>· ${esc(x.fifthLabel)}</small>` : ''}<p>${esc(c.e)}</p></div>` +
       `<div class="ex-vote"><button class="vote${v === 1 ? ' on' : ''}" data-a="vote" data-v="${i}:1" aria-label="${esc(x.like)}">👍</button>` +
       `<button class="vote${v === -1 ? ' on' : ''}" data-a="vote" data-v="${i}:-1" aria-label="${esc(x.dislike)}">👎</button></div></div>`;
