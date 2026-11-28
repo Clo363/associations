@@ -196,3 +196,16 @@ h2 { font-size: 18px; margin: 20px 0 8px; }
 .ex.stripe.m2 { border-left-color: #e08a3c; }
 .ex.stripe.m3 { border-left-color: #3b7dd8; }
 .ex.stripe.m0 { border-left-color: #7b61e0; }
+
+/* compact level chip + menu */
+.top { position: relative; }
+.chip.lvl { background: var(--sv); color: var(--on-sv); padding: 6px 10px; font-size: 13px; }
+.lvi { fill: currentColor; flex: none; }
+.scrim { position: fixed; inset: 0; z-index: 4; }
+.lvmenu { position: absolute; top: 100%; left: 0; z-index: 5; background: var(--surface); border-radius: 16px; padding: 6px;
+  box-shadow: 0 6px 24px rgba(0,0,0,.18); display: grid; min-width: 220px; }
+.lvmenu button { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 10px; color: var(--fg); text-align: left; }
+.lvmenu button b { flex: 1; font-size: 15px; }
+.lvmenu button small { color: var(--on-sv); }
+.lvmenu button.on { background: var(--pc); color: var(--on-pc); }
+@media (max-width: 400px) { .top .aud { display: none; } .top .icon[data-a="league"] { margin-left: auto; } }

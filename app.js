@@ -106,7 +106,7 @@ const BASE_NAMES = {
 };
 /** Word sets a league can use: the four bases plus adult+kids mixes of one language. */
 /** Family leagues need the updated server rules; switch on once they are published. */
-const FAMILY_ENABLED = false;
+const FAMILY_ENABLED = true;
 const LEAGUE_BASES = ['ru_adult', 'ru_kids', 'uk_adult', 'uk_kids', 'ru_all', 'uk_all']
   .concat(FAMILY_ENABLED ? ['ru_family', 'uk_family'] : []);
 /** Points of a kid in a family league are multiplied by this, so kids can win against adults. */
@@ -327,6 +327,8 @@ function loadCurrent() {
   S.tiles = makeTiles(S.ans, curBase().slice(0, 2), hash(curBase() + p.answer));
   S.slots = S.ans.map(() => null);
   S.fifth = store.get(`h5_${ns()}_${p.answer}`, false);
+  S.tries = store.get(`tr_${ns()}_${p.answer}`, 0);
+  if (!store.get(`ts_${ns()}_${p.answer}`, 0)) store.set(`ts_${ns()}_${p.answer}`, Date.now());
   for (const pos of store.get(`hl_${ns()}_${p.answer}`, [])) if (pos < S.ans.length) revealAt(pos);
 }
 
@@ -354,7 +356,11 @@ function checkFull() {
   if (!S.puzzle || S.slots.includes(null)) return;
   const word = S.slots.map(i => S.tiles[i]).join('');
   if (word === S.puzzle.answer) solve();
-  else { S.wrong = true; S.shake = true; }
+  else {
+    S.wrong = true; S.shake = true;
+    S.tries = (S.tries || 0) + 1;
+    store.set(`tr_${ns()}_${S.puzzle.answer}`, S.tries);
+  }
 }
 
 const canRevealLetter = () => S.puzzle && S.slots.length - S.locked.size > 1;
@@ -432,8 +438,11 @@ function finish(r) {
     store.set('solved_' + ns(), [...S.solved]);
     store.set(`cur_${ns()}_${S.level}`, null);
   }
+  queuePlay(p, r);
   store.del(`h5_${ns()}_${p.answer}`);
   store.del(`hl_${ns()}_${p.answer}`);
+  store.del(`tr_${ns()}_${p.answer}`);
+  store.del(`ts_${ns()}_${p.answer}`);
   S.result = r;
   S.screen = 'result';
   window.scrollTo(0, 0);
@@ -453,7 +462,7 @@ function replayLevel(lv) {
 }
 
 function resetAll() {
-  const keep = k => ['lang', 'audience', 'level', 'league', 'auth', 'myName'].includes(k) ||
+  const keep = k => ['lang', 'audience', 'level', 'league', 'auth', 'myName', 'votes', 'votesPending', 'playsDone', 'playsPending'].includes(k) ||
     k.startsWith('lres_') || k.startsWith('ldirty_') || k.includes('_L_');
   for (const k of store.keys()) if (!keep(k)) store.del(k);
   S.score = 0; S.streak = 0;
@@ -616,6 +625,41 @@ function castVote(i, v) {
   flushVotes();
 }
 
+/** First result of this device on a word (no names): extra clue, letters, give-up, wrong tries, seconds. */
+function queuePlay(p, r) {
+  const key = `${p._base || curBase()}|${p.answer}`;
+  const done = store.get('playsDone', []);
+  if (done.includes(key)) return; // replays say nothing about difficulty
+  const started = store.get(`ts_${ns()}_${p.answer}`, 0) || Date.now();
+  const pending = store.get('playsPending', {});
+  pending[key] = {
+    l: p.level, f: !!S.fifth, n: r.letters || 0, g: !!r.gaveUp, w: S.tries || 0,
+    s: Math.min(3600, Math.round((Date.now() - started) / 1000)), t: Date.now(),
+  };
+  store.set('playsPending', pending);
+  done.push(key);
+  store.set('playsDone', done);
+  flushPlays();
+}
+
+let flushingPlays = false;
+async function flushPlays() {
+  if (flushingPlays) return;
+  flushingPlays = true;
+  try {
+    for (const [key, rec] of Object.entries(store.get('playsPending', {}))) {
+      const [base, answer] = key.split('|');
+      await savePlay(base, answer, rec);
+      const now = store.get('playsPending', {});
+      delete now[key];
+      store.set('playsPending', now);
+    }
+  } catch (e) {
+    // offline, or the server does not accept it yet: stays queued
+  }
+  flushingPlays = false;
+}
+
 let flushing = false;
 async function flushVotes() {
   if (flushing) return;
@@ -672,20 +716,36 @@ function viewOnboard() {
     <button class="big" data-a="obAud" data-v="kids"><b>${esc(x.kids)}</b><span>${esc(x.kidsNote)}</span></button></div>`;
 }
 
+/** Difficulty as 1–3 rising bars. */
+const lvIcon = lv => '<svg class="lvi" viewBox="0 0 18 16" width="18" height="16">' +
+  [1, 2, 3].map(i => `<rect x="${(i - 1) * 6}" y="${16 - i * 5}" width="4" height="${i * 5}" rx="1"${i > lv ? ' opacity=".28"' : ''}/>`).join('') + '</svg>';
+
+/** Small level chip in the top bar; tapping it opens a menu with the levels and progress. */
+function levelChip(x) {
+  const [d, n] = counts(S.level);
+  const chip = `<button class="chip lvl" data-a="lvMenu" title="${esc(x.levels[S.level - 1])}" aria-label="${esc(x.levelLabel)}: ${esc(x.levels[S.level - 1])}">` +
+    `${lvIcon(S.level)}<span>${d}/${n}</span></button>`;
+  if (!S.lvMenu || fixedLevel()) return chip;
+  // Hide levels that have no words in the selected packs (e.g. a pack of hard words only).
+  const withWords = [1, 2, 3].filter(lv => counts(lv)[1] > 0);
+  const lvls = withWords.length ? withWords : [1, 2, 3];
+  return chip + '<div class="scrim" data-a="lvMenu"></div><div class="lvmenu">' + lvls.map(lv => {
+    const [dd, nn] = counts(lv);
+    return `<button class="${lv === S.level ? 'on' : ''}" data-a="pickLv" data-v="${lv}">${lvIcon(lv)}<b>${esc(x.levels[lv - 1])}</b><small>${dd}/${nn}</small></button>`;
+  }).join('') + '</div>';
+}
+
 function viewGame() {
   const x = t();
   const score = S.league ? leagueStats(S.lres).pts : S.score;
   let h = `<div class="screen"><div class="top"><span class="chip score">${ICON.star}${score}</span>` +
     (S.streak > 0 ? `<span class="chip streak">🔥 ${S.streak}</span>` : '') +
+    levelChip(x) +
     (S.league
       ? `<button class="chip league" data-a="league">🏆 ${esc(S.league.name)}</button>`
       : `<span class="aud">${esc(S.aud === 'kids' ? x.kids : x.adults)}</span>` +
         `<button class="icon" data-a="league" aria-label="${esc(x.league)}">${ICON.cup}</button>`) +
     `<button class="icon" data-a="settings" aria-label="${esc(x.settings)}">${ICON.gear}</button></div>`;
-  // Hide levels that have no words in the selected pack (e.g. pack 2 is hard words only).
-  const withWords = [1, 2, 3].filter(lv => counts(lv)[1] > 0);
-  const lvls = fixedLevel() ? [fixedLevel()] : (withWords.length ? withWords : [1, 2, 3]);
-  h += seg(lvls.map(lv => { const [d, n] = counts(lv); return [x.levels[lv - 1], `${d}/${n}`]; }), lvls.indexOf(S.level), 'level');
 
   const newest = Math.max(...packsIn(curBase()), 1);
   if (!S.league && newest > 1 && !store.get(`seenPack_${curBase()}_${newest}`, false)) {
@@ -932,9 +992,11 @@ function openLeagueScreen() {
 const actions = {
   obLang: v => { S.onboardLang = v; },
   obAud: v => { S.screen = 'game'; setBase(S.onboardLang, v); },
-  level: v => {
+  lvMenu: () => { S.lvMenu = !S.lvMenu && !fixedLevel(); },
+  pickLv: v => {
+    S.lvMenu = false;
     if (fixedLevel()) return;
-    const lv = Number(v) + 1;
+    const lv = Number(v);
     if (lv !== S.level) { S.level = lv; store.set('level', lv); loadCurrent(); }
   },
   tile: v => tapTile(Number(v)),
@@ -1037,7 +1099,7 @@ $app.addEventListener('input', e => {
   if (f) S.form[f] = e.target.value;
 });
 
-window.addEventListener('online', () => { syncLeague(); flushVotes(); });
+window.addEventListener('online', () => { syncLeague(); flushVotes(); flushPlays(); });
 
 // ------------------------------------------------------------------ start
 
@@ -1052,6 +1114,7 @@ if (inviteCode && !(S.league && S.league.code === inviteCode)) {
   openBase();
   syncLeague();
   flushVotes();
+  flushPlays();
 } else {
   render();
 }

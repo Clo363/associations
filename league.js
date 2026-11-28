@@ -89,6 +89,17 @@ async function saveVote(base, answer, i, clue, vote) {
   });
 }
 
+/** Anonymous result of one device on one word, for measuring the real difficulty of words. */
+async function savePlay(base, answer, r) {
+  const uid = await myUid();
+  await fs('PATCH', 'plays/' + encodeURIComponent(`${uid}_${base}_${answer}`), {
+    fields: {
+      base: enc(base), answer: enc(answer), level: enc(r.l), f: enc(r.f), n: enc(r.n), g: enc(r.g),
+      w: enc(r.w), s: enc(r.s), t: enc(r.t),
+    },
+  });
+}
+
 /** Player document id: the name itself, so the same name on another device continues the same record. */
 const playerKey = name => name.trim().replace(/\s+/g, ' ').toLowerCase().replace(/\//g, '_').slice(0, 30);
 const playerPath = (code, key) => `leagues/${code}/players/${encodeURIComponent(key)}`;
