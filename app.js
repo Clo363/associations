@@ -194,7 +194,22 @@ const dirtyKey = L => `ldirty_${L.code}_${L.me.key}`;
 /** Difficulty fixed by the league creator (1..3), or 0 when players switch freely. */
 const fixedLevel = () => normLv(S.league && S.league.level);
 const levelText = (x, lv) => (lv ? x.levels[lv - 1] : x.anyLevel);
-const all = () => S.data[curBase()] || [];
+/**
+ * TEMPORARY, only for the league «Фармасофт» (SW3LRD, hard level, created before the switch to two levels):
+ * words that were hard before the switch stay hard there, so every member can still get the same words.
+ * Remove once that league is over.
+ */
+const LEGACY_HARD = { SW3LRD: new Set('АЛМАЗ АЛХИМИК АНТРАКТ АПЕЛЬСИН БАНКА БАРАБАН БАЯН БЛОХА БРОВЬ БУКВА БУМЕРАНГ БУТЫЛКА ВАРЕНЬЕ ВЕСНА ВЕТЕР ВИНЕГРЕТ ВОЛНА ВОПРОС ВОР ГАЛСТУК ГЕРКУЛЕС ГИЕНА ГИРЯ ГОРБ ГОРОХ ГРАБЛИ ГРОМ ДАМА ДЕЛЬФИН ДИВАН ДОМИНО ДУХИ ДЯТЕЛ ЕДИНОРОГ ЕНОТ ЖЁЛУДЬ ЖЕМЧУГ ЗЕФИР ИКРА КАРАВАН КАРАНТИН КАРМАН КИСЕЛЬ КЛЁН КЛОУН КЛУБОК КОМЕТА КОПЕЙКА КОСА КОСТЬ КРАБ КРАПИВА КРОТ КУБИК КУЗНЕЦ КУКУШКА КУРАНТЫ ЛАБИРИНТ ЛАМА ЛЕНИВЕЦ ЛЕС ЛИМОН ЛИСТ ЛОЖКА ЛОКОТЬ ЛУЖА МАМОНТ МАЯК МАЯТНИК МЕЛЬНИЦА МИКРОСКОП МИШЕНЬ МОЛЧАНИЕ МОЛЬ НИТЬ НОРА НОСОК НОЧЬ ОАЗИС ОБОРОТЕНЬ ОСА ПАЛОЧКА ПАЛЬМА ПАСЬЯНС ПЕНА ПЕПЕЛ ПЕРЕЦ ПЕСОК ПЕЧЕНЬЕ ПЛАТОК ПОРОХ ПОЯС ПРИНЦ ПРОБКА РАЙ СЕЛЁДКА СЕРДЦЕ СКОВОРОДА СПУТНИК СТРАУС ТАРАКАН ТОЧКА ТРУБКА ТУЗ ТУМАН УЛИТКА УХА ФАКЕЛ ФАКИР ФЛАМИНГО ФОНТАН ХАМЕЛЕОН ЦЕПЬ ЧАЙНИК ЧЕМОДАН ШАР ШМЕЛЬ ШУТ ЭХО ЯКОРЬ ЯНТАРЬ'.split(' ')) };
+let allCache = null;
+const all = () => {
+  const d = S.data[curBase()] || [];
+  const leg = S.league && LEGACY_HARD[S.league.code];
+  if (!leg) return d;
+  if (!allCache || allCache.src !== d || allCache.leg !== leg) {
+    allCache = { src: d, leg, list: d.map(p => (leg.has(p.answer) && p.level !== 3 ? Object.assign({}, p, { level: 3 }) : p)) };
+  }
+  return allCache.list;
+};
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const cap = s => s.charAt(0).toUpperCase() + s.slice(1);
 
