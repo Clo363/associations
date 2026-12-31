@@ -23,9 +23,10 @@ function rng(seed) {
   for (const c of seed) { a ^= c.charCodeAt(0); a = Math.imul(a, 16777619); }
   return () => { a |= 0; a = (a + 0x6D2B79F5) | 0; let r = Math.imul(a ^ (a >>> 15), 1 | a); r = (r + Math.imul(r ^ (r >>> 7), 61 | r)) ^ r; return ((r ^ (r >>> 14)) >>> 0) / 4294967296; };
 }
-function makeTiles(word, seed) {
+/** Leaves get up to 14 letters; links 18 and the main word 21, in three rows, so letters give less away. */
+function makeTiles(word, seed, i) {
   const r = rng(seed), out = [...word];
-  let n = Math.min(14, Math.max(10, word.length + 5)); if (n % 2) n++;
+  let n = i === 6 ? 21 : i > 3 ? 18 : Math.min(14, Math.max(10, word.length + 5)); if (i < 4 && n % 2) n++;
   while (out.length < n) out.push(POOL[Math.floor(r() * POOL.length)]);
   for (let i = out.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [out[i], out[j]] = [out[j], out[i]]; }
   return out;
@@ -48,7 +49,7 @@ function load(i) {
 function focusWord(i) {
   if (i === undefined) i = 6;
   ui.cur = i; ui.ask = false; ui.wrong = false;
-  ui.tiles = makeTiles(P.words[i], P.id + i);
+  ui.tiles = makeTiles(P.words[i], P.id + i, i);
   ui.slots = [...P.words[i]].map(() => null);
   for (const pos of g.open[i] || []) place(pos);
 }
@@ -74,7 +75,7 @@ function solve(shown) {
   const i = ui.cur;
   g.done.push(i); if (shown) { g.shown.push(i); g.hints += 2; }
   save();
-  ui.note = i >= 4 ? P.links[i - 4] : ''; ui.good = true; ui.fresh = i;
+  ui.note = ''; ui.good = false; ui.fresh = i; // explanations wait for the final screen
   if (finished()) { window.scrollTo(0, 0); return; }
   // Stay in the same branch first, then follow the usual order.
   const up = { 0: [1, 4], 1: [0, 4], 2: [3, 5], 3: [2, 5] }[i] || (i === 4 || i === 5 ? PARENTS[i] : []);
@@ -147,7 +148,7 @@ function render() {
       `<div class="slots${ui.wrong ? ' wrong' : ''}" id="slots" style="--n:${w.length}">` + ui.slots.map((t, i) =>
         `<button class="slot${t !== null ? ' filled' : ''}${f.includes(i) ? ' locked' : ''}" data-a="slot" data-v="${i}" aria-label="Буква ${i + 1}">${t !== null ? ui.tiles[t] : ''}</button>`).join('') + '</div>' +
       `<div class="msg${ui.good ? ' good' : ''}" role="status">${esc(ui.note)}</div>` +
-      `<div class="tiles" style="--cols:${ui.tiles.length / 2}">` + ui.tiles.map((c, i) => { const u = ui.slots.includes(i); return `<button class="tile${u ? ' used' : ''}" data-a="tile" data-v="${i}"${u ? ' disabled' : ''}>${c}</button>`; }).join('') + '</div>' +
+      `<div class="tiles${ui.cur > 3 ? ' many' : ''}" style="--cols:${ui.tiles.length / (ui.cur > 3 ? 3 : 2)}">` + ui.tiles.map((c, i) => { const u = ui.slots.includes(i); return `<button class="tile${u ? ' used' : ''}" data-a="tile" data-v="${i}"${u ? ' disabled' : ''}>${c}</button>`; }).join('') + '</div>' +
       `<div class="grow"></div><div class="actions">` +
       `<button class="btn tonal" data-a="letter"${w.length - f.length < 2 ? ' disabled' : ''}>Буква</button>` +
       '<button class="btn outline" data-a="clear">Стереть</button>' +
