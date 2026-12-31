@@ -3,7 +3,10 @@
 @media (prefers-color-scheme: dark) {
   :root { --a: #3a2896; --on-a: #e7e0ff; --a-line: #a491ff; --b: #6b3a12; --on-b: #ffe1cc; --b-line: #ffab6b; --g: #1d5a42; --on-g: #d3f1e4; --g-line: #5fd39e; }
 }
-.top h1 { font-size: 20px; margin: 0; flex: 1; }
+.top .chip.lvl { min-height: 40px; font-size: 14px; white-space: nowrap; }
+.top .grow { min-height: 0; }
+.top .lvmenu { left: 36px; min-width: 250px; }
+.top .lvmenu button { min-height: 48px; }
 .top .nav { display: flex; align-items: center; font-weight: 700; color: var(--on-sv); }
 .top .nav .icon { width: 40px; }
 
@@ -18,7 +21,8 @@
 .node.n4 { grid-column: 1 / 3; } .node.n5 { grid-column: 3 / 5; } .node.n6 { grid-column: 1 / 5; height: 58px; }
 .node.n4, .node.n5 { margin: 0 18%; font-size: 16px; }
 .node.n6 { margin: 0 22%; font-size: 20px; letter-spacing: 1px; }
-.node.long { font-size: 12px; } .node.n4.long, .node.n5.long { font-size: 15px; }
+.node.long { font-size: 11.5px; letter-spacing: -.3px; } .node.n4.long, .node.n5.long { font-size: 14px; }
+.node.n6.long { font-size: 19px; letter-spacing: 0; }
 .node.a { border-color: var(--a-line); } .node.b { border-color: var(--b-line); } .node.g { border-color: var(--g-line); }
 .node.locked { border-style: dashed; border-color: var(--outline); background: var(--bg); }
 .node.done.a { background: var(--a); color: var(--on-a); } .node.done.b { background: var(--b); color: var(--on-b); }

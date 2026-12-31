@@ -16,17 +16,35 @@ const ICON = {
   prev: svg('M15.4 7.4 14 6l-6 6 6 6 1.4-1.4L10.8 12z'), next: svg('M8.6 16.6 10 18l6-6-6-6-1.4 1.4L13.2 12z'),
 };
 
-let data = [], idx = 0, P = null, g = null, ui = null;
+/* Four sections, as in the main game: adults / kids, normal (1) / hard (3). */
+const SECTIONS = [['adult', 1], ['adult', 3], ['kids', 1], ['kids', 3]];
+const AUD = { adult: 'Взрослые', kids: 'Дети' }, LEVEL = { 1: 'Обычный', 3: 'Сложный' };
+const lvIcon = lv => `<svg class="lvi" viewBox="0 0 18 16" width="18" height="16"><rect x="2" y="9" width="5" height="7" rx="1"/><rect x="9" y="2" width="5" height="14" rx="1"${lv === 3 ? '' : ' opacity=".28"'}/></svg>`;
+let everything = [], data = [], sec = 0, menu = false;
+let idx = 0, P = null, g = null, ui = null;
+const inSection = i => everything.filter(x => x.aud === SECTIONS[i][0] && x.level === SECTIONS[i][1]);
+const solvedIn = i => inSection(i).filter(x => (store.get('p_' + x.id, {}).done || []).includes(6)).length;
+/** First visit: take the audience and level chosen in the main game. */
+function startSection() {
+  const main = k => { try { return JSON.parse(localStorage.getItem('assoc.' + k)); } catch (e) { return null; } };
+  const aud = main('aud') === 'kids' ? 'kids' : 'adult', lv = main('level') === 3 ? 3 : 1;
+  return store.get('sec', SECTIONS.findIndex(([a, l]) => a === aud && l === lv));
+}
+function openSection(i) {
+  sec = SECTIONS[i] ? i : 0; store.set('sec', sec); data = inSection(sec);
+  load(Math.min(store.get('idx' + sec, 0), data.length - 1));
+}
 
 function rng(seed) {
   let a = 2166136261;
   for (const c of seed) { a ^= c.charCodeAt(0); a = Math.imul(a, 16777619); }
   return () => { a |= 0; a = (a + 0x6D2B79F5) | 0; let r = Math.imul(a ^ (a >>> 15), 1 | a); r = (r + Math.imul(r ^ (r >>> 7), 61 | r)) ^ r; return ((r ^ (r >>> 14)) >>> 0) / 4294967296; };
 }
-/** Leaves get up to 14 letters; links 18 and the main word 21, in three rows, so letters give less away. */
-function makeTiles(word, seed, i) {
+/** Leaves get up to 14 letters; links 18 and the main word 21, in three rows, so letters give less away.
+    Easy (kids, normal level): every word gets the short set. */
+function makeTiles(word, seed, i, easy) {
   const r = rng(seed), out = [...word];
-  let n = i === 6 ? 21 : i > 3 ? 18 : Math.min(14, Math.max(10, word.length + 5)); if (i < 4 && n % 2) n++;
+  let n = !easy && i > 3 ? (i === 6 ? 21 : 18) : Math.min(14, Math.max(10, word.length + 5)); if ((easy || i < 4) && n % 2) n++;
   while (out.length < n) out.push(POOL[Math.floor(r() * POOL.length)]);
   for (let i = out.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [out[i], out[j]] = [out[j], out[i]]; }
   return out;
@@ -41,7 +59,7 @@ const finished = () => isDone(6);
 const starCount = () => (g.hints === 0 ? 3 : g.hints <= 3 ? 2 : 1);
 
 function load(i) {
-  idx = (i + data.length) % data.length; store.set('idx', idx);
+  idx = (i + data.length) % data.length; store.set('idx' + sec, idx);
   P = data[idx]; g = Object.assign(fresh(), store.get('p_' + P.id, null));
   ui = { note: '', good: false, fresh: -1, ask: false };
   focusWord(ORDER.find(k => !isDone(k) && isOpen(k)));
@@ -49,7 +67,7 @@ function load(i) {
 function focusWord(i) {
   if (i === undefined) i = 6;
   ui.cur = i; ui.ask = false; ui.wrong = false;
-  ui.tiles = makeTiles(P.words[i], P.id + i, i);
+  ui.tiles = makeTiles(P.words[i], P.id + i, i, sec === 2);
   ui.slots = [...P.words[i]].map(() => null);
   for (const pos of g.open[i] || []) place(pos);
 }
@@ -89,7 +107,7 @@ const voteOf = i => store.get('votes', {})[`${P.words[6]}|${P.words[i]}`] || 0;
 function castVote(i, v) {
   const key = `${P.words[6]}|${P.words[i]}`, votes = store.get('votes', {}), pending = store.get('pending', {});
   votes[key] = votes[key] === v ? 0 : v; // tapping the same thumb again withdraws the vote
-  pending[key] = { answer: '7:' + P.words[6], i, clue: `${P.words[i]}: ${rated(i)}`, vote: votes[key] };
+  pending[key] = { base: 'ru_' + P.aud, answer: '7:' + P.words[6], i, clue: `${P.words[i]}: ${rated(i)}`, vote: votes[key] };
   store.set('votes', votes); store.set('pending', pending);
   flushVotes();
 }
@@ -100,7 +118,7 @@ async function flushVotes() {
   try {
     for (let e; (e = Object.entries(store.get('pending', {}))[0]);) {
       const [key, x] = e;
-      await saveVote('ru_adult', x.answer, x.i, x.clue, x.vote);
+      await saveVote(x.base || 'ru_adult', x.answer, x.i, x.clue, x.vote);
       const now = store.get('pending', {});
       if (now[key] && now[key].vote === x.vote) { delete now[key]; store.set('pending', now); }
     }
@@ -137,6 +155,8 @@ const act = {
   },
   refine() { g.refine = true; g.hints++; save(); },
   show() { if (!ui.ask) { ui.ask = true; return; } solve(true); },
+  menu() { menu = !menu; },
+  section(v) { menu = false; openSection(Number(v)); window.scrollTo(0, 0); },
   prev() { load(idx - 1); }, next() { load(idx + 1); window.scrollTo(0, 0); },
   again() { g = fresh(); save(); load(idx); window.scrollTo(0, 0); },
 };
@@ -149,7 +169,7 @@ function treeView() {
     const w = P.words[i], done = isDone(i) || finished(), open = isOpen(i) || done, f = g.open[i] || [];
     const text = done ? w : open ? `<span class="dots">${[...w].map((c, k) => (f.includes(k) ? c : '·')).join('')}</span>` : '🔒';
     const label = `Слово ${i + 1}: ${done ? w : open ? `${w.length} букв, не отгадано` : 'пока закрыто'}`;
-    return `<button class="node n${i} ${COLOR[i]}${done ? ' done' : ''}${open ? '' : ' locked'}${!finished() && ui.cur === i ? ' active' : ''}${ui.fresh === i ? ' fresh' : ''}${w.length > 6 ? ' long' : ''}" data-a="node" data-v="${i}" aria-label="${esc(label)}"><i>${i + 1}</i>${text}</button>`;
+    return `<button class="node n${i} ${COLOR[i]}${done ? ' done' : ''}${open ? '' : ' locked'}${!finished() && ui.cur === i ? ' active' : ''}${ui.fresh === i ? ' fresh' : ''}${w.length > (i < 4 ? 5 : 6) ? ' long' : ''}" data-a="node" data-v="${i}" aria-label="${esc(label)}"><i>${i + 1}</i>${text}</button>`;
   };
   return `<div class="tree"><svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">${lines}</svg>${P.words.map((_, i) => node(i)).join('')}</div>`;
 }
@@ -164,7 +184,8 @@ function askView() {
 }
 
 function render() {
-  const head = `<div class="top"><a class="icon" href="./" aria-label="К обычной игре">${ICON.back}</a><h1>Семёрка</h1>
+  const head = `<div class="top"><a class="icon" href="./" aria-label="К обычной игре">${ICON.back}</a><button class="chip lvl" data-a="menu" aria-expanded="${menu}" aria-label="Семёрка. ${AUD[P.aud]}, уровень ${LEVEL[P.level]}. Сменить">${lvIcon(P.level)}<span>${AUD[P.aud]}</span> ▾</button>
+    ${menu ? '<div class="scrim" data-a="menu"></div><div class="lvmenu">' + SECTIONS.map(([a, l], i) => `<button class="${i === sec ? 'on' : ''}" data-a="section" data-v="${i}">${lvIcon(l)}<b>${AUD[a]} · ${LEVEL[l]}</b><small>${solvedIn(i)}/${inSection(i).length}</small></button>`).join('') + '</div>' : ''}<span class="grow"></span>
     <div class="nav"><button class="icon" data-a="prev" aria-label="Предыдущая">${ICON.prev}</button>${idx + 1}/${data.length}<button class="icon" data-a="next" aria-label="Следующая">${ICON.next}</button></div></div>`;
   let h = `<div class="screen play">${head}${treeView()}`;
   if (finished()) {
@@ -181,7 +202,7 @@ function render() {
       `<div class="slots${ui.wrong ? ' wrong' : ''}" id="slots" style="--n:${w.length}">` + ui.slots.map((t, i) =>
         `<button class="slot${t !== null ? ' filled' : ''}${f.includes(i) ? ' locked' : ''}" data-a="slot" data-v="${i}" aria-label="Буква ${i + 1}">${t !== null ? ui.tiles[t] : ''}</button>`).join('') + '</div>' +
       `<div class="msg${ui.good ? ' good' : ''}" role="status">${esc(ui.note)}</div>` +
-      `<div class="tiles${ui.cur > 3 ? ' many' : ''}" style="--cols:${ui.tiles.length / (ui.cur > 3 ? 3 : 2)}">` + ui.tiles.map((c, i) => { const u = ui.slots.includes(i); return `<button class="tile${u ? ' used' : ''}" data-a="tile" data-v="${i}"${u ? ' disabled' : ''}>${c}</button>`; }).join('') + '</div>' +
+      `<div class="tiles${ui.tiles.length > 14 ? ' many' : ''}" style="--cols:${ui.tiles.length / (ui.tiles.length > 14 ? 3 : 2)}">` + ui.tiles.map((c, i) => { const u = ui.slots.includes(i); return `<button class="tile${u ? ' used' : ''}" data-a="tile" data-v="${i}"${u ? ' disabled' : ''}>${c}</button>`; }).join('') + '</div>' +
       `<div class="grow"></div><div class="actions">` +
       `<button class="btn tonal" data-a="letter"${w.length - f.length < 2 ? ' disabled' : ''}>Буква</button>` +
       '<button class="btn outline" data-a="clear">Стереть</button>' +
@@ -212,5 +233,5 @@ document.addEventListener('keydown', e => {
   if (t >= 0) { act.tile(t); render(); }
 });
 
-fetch('data/seven_ru.json').then(r => r.json()).then(d => { data = d; load(Math.min(store.get('idx', 0), d.length - 1)); render(); flushVotes(); })
+fetch('data/seven_words.json').then(r => r.json()).then(d => { everything = d; openSection(startSection()); render(); flushVotes(); })
   .catch(() => { $app.innerHTML = '<div class="screen center muted">Не удалось загрузить слова. Проверь интернет</div>'; });

@@ -1,5 +1,5 @@
-const CACHE = 'assoc-f1758a7b9c';
-const FILES = ['./', 'index.html', 'league.js', 'app.js', 'style.css', 'manifest.webmanifest', 'icons/apple-touch-icon.png', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/maskable-512.png', 'data/ru_adult.json', 'data/ru_kids.json', 'data/uk_adult.json', 'data/uk_kids.json', 'seven.html', 'seven.js', 'seven.css', 'data/seven_ru.json'];
+const CACHE = 'assoc-fbac3971b9';
+const FILES = ['./', 'index.html', 'league.js', 'app.js', 'style.css', 'manifest.webmanifest', 'icons/apple-touch-icon.png', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/maskable-512.png', 'data/ru_adult.json', 'data/ru_kids.json', 'data/uk_adult.json', 'data/uk_kids.json', 'seven.html', 'seven.js', 'seven.css', 'data/seven_words.json'];
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES)).then(() => self.skipWaiting()));
 });
@@ -13,7 +13,7 @@ self.addEventListener('fetch', e => {
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
   if (url.origin !== location.origin) return; // league server calls go straight to the network
-  if (req.mode === 'navigate' || /\.(js|css|webmanifest)$/.test(url.pathname)) {
+  if (req.mode === 'navigate' || /\.(js|css|webmanifest)$|seven_words\.json$/.test(url.pathname)) {
     // App code: network first, so updates apply on the next open; cache when offline.
     e.respondWith(fetch(req).then(res => {
       if (res.ok) { const copy = res.clone(); caches.open(CACHE).then(c => c.put(req, copy)); }
