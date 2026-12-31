@@ -15,6 +15,7 @@ const T = {
     streakBonus: 'Серия без подсказок', noPoints: 'Без очков',
     kidsBonus: 'Детский бонус ×1.5', whoAreYou: 'Кто вы в семейной лиге?', iAmAdult: 'Взрослый', iAmKid: 'Ребёнок',
     familyHint: 'В семейной лиге дети отгадывают детские слова, взрослые — взрослые, а очки детей умножаются на 1.5.',
+    allDone: 'Все загадки пройдены!', allDoneHint: 'Можно пройти их заново.', allWords: 'Все слова',
     levelDone: 'Все загадки этого уровня пройдены!',
     levelDoneHint: 'Выберите другой уровень сверху или пройдите этот заново.',
     levelDoneLeague: 'Выберите другой уровень сверху.',
@@ -62,6 +63,7 @@ const T = {
     streakBonus: 'Серія без підказок', noPoints: 'Без балів',
     kidsBonus: 'Дитячий бонус ×1.5', whoAreYou: 'Хто ви в родинній лізі?', iAmAdult: 'Дорослий', iAmKid: 'Дитина',
     familyHint: 'У родинній лізі діти вгадують дитячі слова, дорослі — дорослі, а бали дітей множаться на 1.5.',
+    allDone: 'Усі загадки пройдено!', allDoneHint: 'Можна пройти їх знову.', allWords: 'Усі слова',
     levelDone: 'Усі загадки цього рівня пройдено!',
     levelDoneHint: 'Оберіть інший рівень угорі або пройдіть цей знову.',
     levelDoneLeague: 'Оберіть інший рівень угорі.',
@@ -193,6 +195,15 @@ const lresKey = L => `lres_${L.code}_${L.me.key}`;
 const dirtyKey = L => `ldirty_${L.code}_${L.me.key}`;
 /** Difficulty fixed by the league creator (1..3), or 0 when players switch freely. */
 const fixedLevel = () => normLv(S.league && S.league.level);
+/**
+ * Kids have no levels to choose: one list that starts with easy words and mixes hard ones in (S.level = 0).
+ * Leagues whose creator fixed a level keep it, so their members still get the same words.
+ */
+const isKids = base => base.endsWith('_kids');
+const oneList = () => isKids(curBase()) && !fixedLevel();
+const onLevel = lv => p => !lv || p.level === lv;
+/** Place k in the kids list: the first 10 words are easy, then 2 of every 5 are hard (about their share in the base). */
+const hardAt = k => k >= 10 && (k % 5 === 1 || k % 5 === 3);
 const levelText = (x, lv) => (lv ? x.levels[lv - 1] : x.anyLevel);
 /**
  * TEMPORARY, only for the league «Фармасофт» (SW3LRD, hard level, created before the switch to two levels):
@@ -291,6 +302,11 @@ const pool = () => { const set = allowedPacks(); return all().filter(p => !set |
  * and packs follow one another, so adding a pack never reorders words of older packs.
  */
 const leagueOrder = lv => {
+  if (!lv) {
+    const easy = leagueOrder(1), hard = leagueOrder(3), out = [];
+    while (easy.length || hard.length) out.push((hardAt(out.length) ? hard.shift() || easy.shift() : easy.shift() || hard.shift()));
+    return out;
+  }
   const byPack = {};
   for (const p of pool()) if (p.level === lv) (byPack[packOf(p)] = byPack[packOf(p)] || []).push(p);
   return Object.keys(byPack).map(Number).sort((a, b) => a - b)
@@ -301,7 +317,7 @@ const leagueOrder = lv => {
 
 async function openBase() {
   const key = curBase();
-  S.level = fixedLevel() || normLv(store.get('level', 1));
+  S.level = oneList() ? 0 : fixedLevel() || normLv(store.get('level', 1));
   document.documentElement.lang = S.lang;
   if (S.league) {
     S.lres = store.get(lresKey(S.league), {});
@@ -324,17 +340,26 @@ async function openBase() {
 
 function loadCurrent() {
   // The chosen packs may have no words on this level (e.g. pack 2 is hard only): move to a level that has some.
-  if (!pool().some(p => p.level === S.level)) {
+  if (!pool().some(onLevel(S.level))) {
     const lv = LEVELS.find(l => pool().some(p => p.level === l));
     if (lv) S.level = lv;
   }
-  const list = pool().filter(p => p.level === S.level);
+  const list = pool().filter(onLevel(S.level));
   let p = null;
   if (S.league) {
     p = leagueOrder(S.level).find(x => !S.solved.has(x.answer)) || null;
   } else {
-    const remaining = list.filter(x => !S.solved.has(x.answer));
-    const saved = store.get(`cur_${ns()}_${S.level}`, null);
+    let remaining = list.filter(x => !S.solved.has(x.answer));
+    // Kids: keep the word that was open before the levels were merged.
+    let saved = store.get(`cur_${ns()}_${S.level}`, null);
+    if (!S.level) {
+      saved = saved || store.get(`cur_${ns()}_${normLv(store.get('level', 1))}`, null);
+      for (const lv of LEVELS) store.del(`cur_${ns()}_${lv}`);
+    }
+    if (!S.level && !remaining.some(x => x.answer === saved)) {
+      const next = remaining.filter(onLevel(hardAt(list.length - remaining.length) ? 3 : 1));
+      if (next.length) remaining = next;
+    }
     p = remaining.find(x => x.answer === saved) ||
       (remaining.length ? remaining[Math.floor(Math.random() * remaining.length)] : null);
     store.set(`cur_${ns()}_${S.level}`, p ? p.answer : null);
@@ -468,13 +493,13 @@ function finish(r) {
 }
 
 function counts(lv) {
-  const list = pool().filter(p => p.level === lv);
+  const list = pool().filter(onLevel(lv));
   return [list.filter(p => S.solved.has(p.answer)).length, list.length];
 }
 
 function replayLevel(lv) {
   if (S.league) return;
-  const answers = new Set(pool().filter(p => p.level === lv).map(p => p.answer));
+  const answers = new Set(pool().filter(onLevel(lv)).map(p => p.answer));
   S.solved = new Set([...S.solved].filter(a => !answers.has(a)));
   store.set('solved_' + ns(), [...S.solved]);
   if (lv === S.level) loadCurrent();
@@ -545,7 +570,7 @@ async function joinLeague(code, name, role) {
     store.set('lang', S.lang); store.set('audience', S.aud);
   }
   await syncLeague();
-  S.lv = { tab: 'table', level: info.level || S.level, players: null, loading: false, error: false };
+  S.lv = { tab: 'table', level: info.level || S.level || 1, players: null, loading: false, error: false };
   await openBase();
 }
 
@@ -736,12 +761,13 @@ function viewOnboard() {
 }
 
 /** Difficulty as 1–3 rising bars. */
-const lvIcon = lv => '<svg class="lvi" viewBox="0 0 18 16" width="18" height="16">' +
+const lvIcon = lv => !lv ? '' : '<svg class="lvi" viewBox="0 0 18 16" width="18" height="16">' +
   [1, 2].map(i => `<rect x="${(i - 1) * 7 + 2}" y="${16 - i * 7}" width="5" height="${i * 7}" rx="1"${i > (lv === 3 ? 2 : 1) ? ' opacity=".28"' : ''}/>`).join('') + '</svg>';
 
 /** Small level chip in the top bar; tapping it opens a menu with the levels and progress. */
 function levelChip(x) {
   const [d, n] = counts(S.level);
+  if (oneList()) return `<span class="chip lvl" aria-label="${esc(x.progress)}: ${d} / ${n}">${d}/${n}</span>`;
   const chip = `<button class="chip lvl" data-a="lvMenu" title="${esc(x.levels[S.level - 1])}" aria-label="${esc(x.levelLabel)}: ${esc(x.levels[S.level - 1])}">` +
     `${lvIcon(S.level)}<span>${d}/${n}</span></button>`;
   if (!S.lvMenu || fixedLevel()) return chip;
@@ -776,10 +802,10 @@ function viewGame() {
   if (S.loading) return h + `<div class="screen center muted">${esc(x.loading)}</div></div>`;
   if (S.loadError) return h + `<div class="screen center muted">${esc(x.loadError)}</div></div>`;
   if (!p && S.levelDone) {
-    return h + `<div class="screen center"><div style="font-size:56px">🏆</div><h2>${esc(x.levelDone)}</h2>` +
-      (S.league ? `<p class="muted">${esc(x.levelDoneLeague)}</p>`
-        : `<p class="muted">${esc(x.levelDoneHint)}</p>
-      <button class="btn filled" data-a="replay" data-v="${S.level}">${esc(x.replayLevel)}</button>`) + '</div></div>';
+    return h + `<div class="screen center"><div style="font-size:56px">🏆</div><h2>${esc(S.level ? x.levelDone : x.allDone)}</h2>` +
+      (S.league ? `<p class="muted">${esc(S.level ? x.levelDoneLeague : '')}</p>`
+        : `<p class="muted">${esc(S.level ? x.levelDoneHint : x.allDoneHint)}</p>
+      <button class="btn filled" data-a="replay" data-v="${S.level}">${esc(S.level ? x.replayLevel : x.replayShort)}</button>`) + '</div></div>';
   }
   if (!p) return h + '</div>';
 
@@ -851,9 +877,9 @@ function viewSettings() {
     }
   }
   h += `<h2>${esc(x.progress)}</h2>`;
-  for (const lv of LEVELS) {
+  for (const lv of oneList() ? [0] : LEVELS) {
     const [d, n] = counts(lv);
-    h += `<div class="row"><span>${esc(x.levels[lv - 1])}: ${d} / ${n}</span>` +
+    h += `<div class="row"><span>${esc(lv ? x.levels[lv - 1] : x.allWords)}: ${d} / ${n}</span>` +
       (S.league ? '' : `<button class="btn text" data-a="replay" data-v="${lv}"${d ? '' : ' disabled'}>${esc(x.replayShort)}</button>`) +
       '</div>';
   }
@@ -878,7 +904,7 @@ function viewLeague() {
         `<button class="btn outline wide" data-a="inviteDone">${esc(x.back)}</button></div>`;
     }
     return h + `<div class="panel"><p class="muted">${esc(x.invitedTo)}</p><h2 class="lname">${esc(iv.info.name)}</h2>
-      <p class="muted">${esc(x.baseLabel)}: ${esc(BASE_NAMES[iv.info.base])} · ${esc(x.levelLabel)}: ${esc(levelText(x, iv.info.level || 0))}</p>
+      <p class="muted">${esc(x.baseLabel)}: ${esc(BASE_NAMES[iv.info.base])}${isKids(iv.info.base) && !iv.info.level ? '' : ` · ${esc(x.levelLabel)}: ${esc(levelText(x, iv.info.level || 0))}`}</p>
       ${input('name', x.yourName, 'maxlength="30" autocomplete="nickname"')}
       ${isFamily(iv.info.base) ? rolePicker(x) : ''}
       <p class="hint">${esc(x.joinHint)}</p>${err}
@@ -896,9 +922,8 @@ function viewLeague() {
         <p class="label">${esc(x.baseLabel)}</p>
         <div class="grid2">${LEAGUE_BASES.map((b, i) =>
           `<button class="opt${i === baseIdx ? ' on' : ''}" data-a="pickBase" data-v="${b}">${esc(BASE_NAMES[b])}</button>`).join('')}</div>
-        <p class="label">${esc(x.levelLabel)}</p>
-        <div class="grid2">${[0, ...LEVELS].map(lv =>
-          `<button class="opt${lv === S.form.level ? ' on' : ''}" data-a="pickLevel" data-v="${lv}">${esc(levelText(x, lv))}</button>`).join('')}</div>
+        ${isKids(formBase) ? '' : `<p class="label">${esc(x.levelLabel)}</p><div class="grid2">` + [0, ...LEVELS].map(lv =>
+          `<button class="opt${lv === S.form.level ? ' on' : ''}" data-a="pickLevel" data-v="${lv}">${esc(levelText(x, lv))}</button>`).join('') + '</div>'}
         ${createPacks.length > 1 ? `<p class="label">${esc(x.packsLabel)}</p><div class="grid2">${[[1, x.pack1], [2, x.newWords]].map(([k, label]) =>
           `<button class="opt${chosen.has(k) ? ' on' : ''}" data-a="togglePack" data-v="${k}">${chosen.has(k) ? '✓ ' : ''}${esc(label)}</button>`).join('')}</div>
           <p class="hint">${esc(x.packsHint)}</p>` : ''}
@@ -915,7 +940,7 @@ function viewLeague() {
   }
 
   const L = S.league;
-  h += `<h2 class="lname">${esc(L.name)}</h2><p class="muted">${esc(BASE_NAMES[L.base])} · ${esc(levelText(x, fixedLevel()))}${L.packs === LEAGUE_NEW ? ` · ${esc(x.newWords)}` : decodePacks(L.packs) ? ` · ${esc(decodePacks(L.packs).size > 1 ? x.packsLabel : x.pack)} ${[...decodePacks(L.packs)].join(', ')}` : ''} · ${esc(x.code)}: <b>${esc(L.code)}</b></p>
+  h += `<h2 class="lname">${esc(L.name)}</h2><p class="muted">${esc(BASE_NAMES[L.base])}${isKids(L.base) && !fixedLevel() ? '' : ` · ${esc(levelText(x, fixedLevel()))}`}${L.packs === LEAGUE_NEW ? ` · ${esc(x.newWords)}` : decodePacks(L.packs) ? ` · ${esc(decodePacks(L.packs).size > 1 ? x.packsLabel : x.pack)} ${[...decodePacks(L.packs)].join(', ')}` : ''} · ${esc(x.code)}: <b>${esc(L.code)}</b></p>
     <div class="actions two"><button class="btn tonal" data-a="invite">${esc(x.invite)}</button>
     <button class="btn filled" data-a="back">${esc(x.play)}</button></div>`;
   if (S.toast) h += `<p class="hint center-text">${esc(S.toast)}</p>`;
@@ -932,14 +957,14 @@ function viewLeague() {
       const solved = s.lv[0] + s.lv[1] + s.lv[2];
       return `<div class="prow${me ? ' me' : ''}"><span class="rank">${i + 1}</span>
         <div class="pname"><b>${p.role === 'kids' && isFamily(L.base) ? '🧒 ' : ''}${esc(p.name)}${me ? ` <small>(${esc(x.you)})</small>` : ''}</b>
-        <small>${(fixedLevel() ? [fixedLevel()] : LEVELS).map(lv => `${esc(fixedLevel() ? x.levels[lv - 1] : x.levels[lv - 1].slice(0, 3))} ${lv === 3 ? s.lv[2] : s.lv[0] + s.lv[1]}`).join(' · ')}` +
+        <small>${isKids(L.base) && !fixedLevel() ? `✅ ${solved}` : (fixedLevel() ? [fixedLevel()] : LEVELS).map(lv => `${esc(fixedLevel() ? x.levels[lv - 1] : x.levels[lv - 1].slice(0, 3))} ${lv === 3 ? s.lv[2] : s.lv[0] + s.lv[1]}`).join(' · ')}` +
         `${solved ? ` · ${Math.round(100 * s.clean / solved)}% ${esc(x.clean)}` : ''}${s.gave ? ` · 🏳️${s.gave}` : ''}</small></div>
         <span class="ppts">${s.pts}</span></div>`;
     }).join('') + '</div>';
   } else {
     if (fixedLevel()) S.lv.level = fixedLevel();
-    else h += seg(LEVELS.map(lv => [x.levels[lv - 1]]), LEVELS.indexOf(normLv(S.lv.level)), 'lwlevel');
-    const order = leagueOrder(normLv(S.lv.level));
+    else if (!oneList()) h += seg(LEVELS.map(lv => [x.levels[lv - 1]]), LEVELS.indexOf(normLv(S.lv.level)), 'lwlevel');
+    const order = leagueOrder(oneList() ? 0 : normLv(S.lv.level) || 1);
     let last = -1;
     order.forEach((w, i) => { if (players.some(p => p.results[w.answer])) last = i; });
     if (last < 0) {
@@ -1054,7 +1079,7 @@ const actions = {
   },
   setPack: v => {
     S.pack = [0, 1, NEW][Number(v)] || 0; store.set('pack', S.pack);
-    const lv = [S.level, 1, 2, 3].find(l => pool().some(p => p.level === l));
+    const lv = oneList() ? 0 : [S.level, 1, 2, 3].find(l => pool().some(p => p.level === l));
     if (lv && lv !== S.level) { S.level = lv; store.set('level', lv); }
     loadCurrent();
   },
@@ -1069,7 +1094,7 @@ const actions = {
       const avail = packsIn(base);
       const sel = S.form.packSel || new Set([1, 2]);
       const packs = avail.length < 2 || (sel.has(1) && sel.has(2)) ? 0 : sel.has(1) ? 1 : LEAGUE_NEW;
-      const code = await createLeagueDoc(lname, base, S.form.level, packs, name);
+      const code = await createLeagueDoc(lname, base, isKids(base) ? 0 : S.form.level, packs, name);
       await joinLeague(code, name, S.form.role);
       openLeagueScreen();
     });

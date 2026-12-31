@@ -28,7 +28,7 @@ const solvedIn = i => inSection(i).filter(x => (store.get('p_' + x.id, {}).done 
 /** First visit: take the audience and level chosen in the main game. */
 function startSection() {
   const main = k => { try { return JSON.parse(localStorage.getItem('assoc.' + k)); } catch (e) { return null; } };
-  const aud = main('aud') === 'kids' ? 'kids' : 'adult', lv = main('level') === 3 ? 3 : 1;
+  const aud = main('audience') === 'kids' ? 'kids' : 'adult', lv = main('level') === 3 ? 3 : 1;
   return Math.min(store.get('sec', aud === 'kids' ? 2 : lv === 3 ? 1 : 0), 2);
 }
 function openSection(i) {
