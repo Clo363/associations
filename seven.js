@@ -82,7 +82,37 @@ function solve(shown) {
   focusWord([...up, ...ORDER].find(k => !isDone(k) && isOpen(k)));
 }
 
+/* Likes and dislikes, as in the main game: 0-3 rate the text clues, 4-6 the links. They go to the same "feedback"
+   collection; the answer is marked "7:" so that reports keep the two modes apart. Queued while offline. */
+const rated = i => (i < 4 ? P.clues[i] : PARENTS[i].map(k => P.words[k]).join(' + '));
+const voteOf = i => store.get('votes', {})[`${P.words[6]}|${P.words[i]}`] || 0;
+function castVote(i, v) {
+  const key = `${P.words[6]}|${P.words[i]}`, votes = store.get('votes', {}), pending = store.get('pending', {});
+  votes[key] = votes[key] === v ? 0 : v; // tapping the same thumb again withdraws the vote
+  pending[key] = { answer: '7:' + P.words[6], i, clue: `${P.words[i]}: ${rated(i)}`, vote: votes[key] };
+  store.set('votes', votes); store.set('pending', pending);
+  flushVotes();
+}
+let flushing = false;
+async function flushVotes() {
+  if (flushing) return;
+  flushing = true;
+  try {
+    for (let e; (e = Object.entries(store.get('pending', {}))[0]);) {
+      const [key, x] = e;
+      await saveVote('ru_adult', x.answer, x.i, x.clue, x.vote);
+      const now = store.get('pending', {});
+      if (now[key] && now[key].vote === x.vote) { delete now[key]; store.set('pending', now); }
+    }
+  } catch (err) { /* offline or server unavailable: stays queued */ }
+  flushing = false;
+}
+window.addEventListener('online', flushVotes);
+const votesView = i => { const v = voteOf(i), b = (d, face, name) => `<button class="vote${v === d ? ' on' : ''}" data-a="vote" data-v="${i}:${d}" aria-label="${name}" aria-pressed="${v === d}">${face}</button>`;
+  return `<div class="ex-vote">${b(1, '👍', 'Нравится')}${b(-1, '👎', 'Не нравится')}</div>`; };
+
 const act = {
+  vote(v) { const [i, d] = v.split(':').map(Number); castVote(i, d); },
   node(v) {
     const i = Number(v);
     ui.note = ''; ui.good = false;
@@ -140,7 +170,10 @@ function render() {
   if (finished()) {
     const n = starCount();
     h += `<div class="verdict ok" style="margin-top:4px">Главное слово найдено!</div><div class="stars" aria-label="Звёзд: ${n} из 3">${[1, 2, 3].map(k => `<span class="${k <= n ? 'on' : ''}">⭐</span>`).join('')}</div>` +
-      [4, 5, 6].map(i => { const [a, b] = PARENTS[i]; return `<div class="ex why ${COLOR[i]}"><b>${esc(P.words[a])} + ${esc(P.words[b])} = ${esc(P.words[i])}</b><p>${esc(P.links[i - 4])}</p></div>`; }).join('') +
+      '<h2>Связи</h2><p class="hint">Оцени связи и подсказки: 👍 удачно, 👎 не очень</p>' +
+      [4, 5, 6].map(i => `<div class="ex why ${COLOR[i]}"><div class="ex-text"><b>${esc(rated(i))} = ${esc(P.words[i])}</b><p>${esc(P.links[i - 4])}</p></div>${votesView(i)}</div>`).join('') +
+      '<h2>Подсказки</h2>' +
+      [0, 1, 2, 3].map(i => `<div class="ex why ${COLOR[i]}"><div class="ex-text"><b>${esc(P.words[i])}</b><p>${esc(P.clues[i])}</p></div>${votesView(i)}</div>`).join('') +
       `<div class="grow"></div><div class="bottom"><button class="btn filled wide" data-a="next">Следующая</button><button class="btn text wide" data-a="again">Сыграть ещё раз</button></div></div>`;
   } else {
     const f = locked(), w = P.words[ui.cur];
@@ -179,5 +212,5 @@ document.addEventListener('keydown', e => {
   if (t >= 0) { act.tile(t); render(); }
 });
 
-fetch('data/seven_ru.json').then(r => r.json()).then(d => { data = d; load(Math.min(store.get('idx', 0), d.length - 1)); render(); })
+fetch('data/seven_ru.json').then(r => r.json()).then(d => { data = d; load(Math.min(store.get('idx', 0), d.length - 1)); render(); flushVotes(); })
   .catch(() => { $app.innerHTML = '<div class="screen center muted">Не удалось загрузить слова. Проверь интернет</div>'; });
