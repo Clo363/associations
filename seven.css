@@ -1,0 +1,50 @@
+/* "Seven" mode: four words flow down into two links and one main word. */
+:root { --a: #e7e0ff; --on-a: #1e1060; --a-line: #7b61e0; --b: #ffe1cc; --on-b: #4a2100; --b-line: #d9782d; --g: #d3f1e4; --on-g: #0b3d2a; --g-line: #2e9d6e; }
+@media (prefers-color-scheme: dark) {
+  :root { --a: #3a2896; --on-a: #e7e0ff; --a-line: #a491ff; --b: #6b3a12; --on-b: #ffe1cc; --b-line: #ffab6b; --g: #1d5a42; --on-g: #d3f1e4; --g-line: #5fd39e; }
+}
+.top h1 { font-size: 20px; margin: 0; flex: 1; }
+.top .nav { display: flex; align-items: center; font-weight: 700; color: var(--on-sv); }
+.top .nav .icon { width: 40px; }
+
+.tree { position: relative; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 24px 8px; margin: 6px 0 12px; }
+.tree svg { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 0; overflow: visible; }
+.tree path { fill: none; stroke: var(--outline); stroke-width: 2; stroke-dasharray: 3 5; vector-effect: non-scaling-stroke; }
+.tree path.on { stroke-width: 3; stroke-dasharray: none; }
+.tree path.on.a { stroke: var(--a-line); } .tree path.on.b { stroke: var(--b-line); }
+
+.node { position: relative; z-index: 1; height: 48px; min-width: 0; padding: 0 3px; border-radius: 14px; border: 2px solid var(--outline);
+  background: var(--surface); color: var(--on-sv); font-weight: 800; font-size: 14px; display: grid; place-items: center; }
+.node.n4 { grid-column: 1 / 3; } .node.n5 { grid-column: 3 / 5; } .node.n6 { grid-column: 1 / 5; height: 58px; }
+.node.n4, .node.n5 { margin: 0 18%; font-size: 16px; }
+.node.n6 { margin: 0 22%; font-size: 20px; letter-spacing: 1px; }
+.node.long { font-size: 12px; } .node.n4.long, .node.n5.long { font-size: 15px; }
+.node.a { border-color: var(--a-line); } .node.b { border-color: var(--b-line); } .node.g { border-color: var(--g-line); }
+.node.locked { border-style: dashed; border-color: var(--outline); background: var(--bg); }
+.node.done.a { background: var(--a); color: var(--on-a); } .node.done.b { background: var(--b); color: var(--on-b); }
+.node.done.g { background: var(--g); color: var(--on-g); }
+.node.active { box-shadow: 0 0 0 3px var(--bg), 0 0 0 6px var(--primary); }
+.node.fresh { animation: pop .3s ease-out; }
+.node i { position: absolute; top: -9px; left: 8px; font-style: normal; font-size: 11px; line-height: 16px; min-width: 16px; padding: 0 4px;
+  border-radius: 8px; background: var(--bg); color: var(--on-sv); }
+.node .dots { letter-spacing: 1px; font-weight: 700; }
+
+.ask { background: var(--sv); border-radius: 16px; padding: 12px 14px; min-height: 84px; display: flex; flex-direction: column; justify-content: center; text-align: center; }
+.ask small { color: var(--on-sv); font-weight: 600; }
+.ask p { margin: 2px 0 0; font-size: 18px; font-weight: 600; line-height: 1.3; }
+.ask .refine { font-size: 15px; font-weight: 500; margin-top: 6px; }
+.pair { display: flex; justify-content: center; align-items: center; gap: 8px; margin-top: 4px; font-weight: 800; font-size: 17px; }
+.pair button { border-radius: 10px; padding: 5px 12px; font-weight: 800; border: 2px solid transparent; }
+.pair .a { background: var(--a); color: var(--on-a); border-color: var(--a-line); } .pair .b { background: var(--b); color: var(--on-b); border-color: var(--b-line); }
+.pair .un { background: transparent; border: 2px dashed var(--outline); color: var(--on-sv); font-weight: 600; font-size: 14px; }
+.msg.good { color: var(--tertiary); font-weight: 600; }
+.msg { height: auto; min-height: 28px; text-align: center; }
+.play .slots { margin-top: 12px; }
+.stars { text-align: center; font-size: 34px; letter-spacing: 6px; margin: 4px 0 8px; }
+.stars span { opacity: .22; filter: grayscale(1); } .stars span.on { opacity: 1; filter: none; }
+.why { border-left: 6px solid; display: block; }
+.why.a { border-color: var(--a-line); } .why.b { border-color: var(--b-line); } .why.g { border-color: var(--g-line); }
+@media (min-height: 740px) { .tree { gap: 32px 8px; margin-top: 12px; } .node { height: 58px; } .node.n6 { height: 70px; } .ask { min-height: 96px; } }
+@media (max-height: 620px) { .tree { gap: 16px 8px; } .node { height: 40px; } .node.n6 { height: 48px; } .ask { min-height: 70px; padding: 8px 12px; } }
+@media (prefers-reduced-motion: reduce) { .node.fresh, .shake { animation: none; } }
+.ask-more { align-self: center; padding: 6px 12px 0; }

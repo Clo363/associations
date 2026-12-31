@@ -1,0 +1,182 @@
+'use strict';
+/* "Seven" mode (prototype). Words 0-3 have text clues; 4 links 0+1, 5 links 2+3, 6 links 4+5. */
+const PARENTS = { 4: [0, 1], 5: [2, 3], 6: [4, 5] };
+const ORDER = [0, 1, 4, 2, 3, 5, 6];
+const COLOR = ['a', 'a', 'b', 'b', 'a', 'b', 'g'];
+const POOL = 'ОЕАИНТСРВЛКМДПУЯЫЬГЗБЧЙХЖШ';
+const $app = document.getElementById('app');
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const store = {
+  get(k, d) { try { const v = localStorage.getItem('seven_' + k); return v === null ? d : JSON.parse(v); } catch (e) { return d; } },
+  set(k, v) { try { localStorage.setItem('seven_' + k, JSON.stringify(v)); } catch (e) { /* private mode */ } },
+};
+const svg = d => `<svg viewBox="0 0 24 24"><path d="${d}"/></svg>`;
+const ICON = {
+  back: svg('M20 11H7.8l5.6-5.6L12 4l-8 8 8 8 1.4-1.4L7.8 13H20z'),
+  prev: svg('M15.4 7.4 14 6l-6 6 6 6 1.4-1.4L10.8 12z'), next: svg('M8.6 16.6 10 18l6-6-6-6-1.4 1.4L13.2 12z'),
+};
+
+let data = [], idx = 0, P = null, g = null, ui = null;
+
+function rng(seed) {
+  let a = 2166136261;
+  for (const c of seed) { a ^= c.charCodeAt(0); a = Math.imul(a, 16777619); }
+  return () => { a |= 0; a = (a + 0x6D2B79F5) | 0; let r = Math.imul(a ^ (a >>> 15), 1 | a); r = (r + Math.imul(r ^ (r >>> 7), 61 | r)) ^ r; return ((r ^ (r >>> 14)) >>> 0) / 4294967296; };
+}
+function makeTiles(word, seed) {
+  const r = rng(seed), out = [...word];
+  let n = Math.min(14, Math.max(10, word.length + 5)); if (n % 2) n++;
+  while (out.length < n) out.push(POOL[Math.floor(r() * POOL.length)]);
+  for (let i = out.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [out[i], out[j]] = [out[j], out[i]]; }
+  return out;
+}
+
+const fresh = () => ({ done: [], shown: [], open: {}, hints: 0, refine: false });
+const save = () => store.set('p_' + P.id, g);
+const isDone = i => g.done.includes(i);
+/** A link word can be tried as soon as one of its two words is known. */
+const isOpen = i => i < 4 || isDone(i) || PARENTS[i].some(isDone);
+const finished = () => isDone(6);
+const starCount = () => (g.hints === 0 ? 3 : g.hints <= 3 ? 2 : 1);
+
+function load(i) {
+  idx = (i + data.length) % data.length; store.set('idx', idx);
+  P = data[idx]; g = Object.assign(fresh(), store.get('p_' + P.id, null));
+  ui = { note: '', good: false, fresh: -1, ask: false };
+  focusWord(ORDER.find(k => !isDone(k) && isOpen(k)));
+}
+function focusWord(i) {
+  if (i === undefined) i = 6;
+  ui.cur = i; ui.ask = false; ui.wrong = false;
+  ui.tiles = makeTiles(P.words[i], P.id + i);
+  ui.slots = [...P.words[i]].map(() => null);
+  for (const pos of g.open[i] || []) place(pos);
+}
+const locked = () => g.open[ui.cur] || [];
+/** Puts the right letter at a position (a paid hint), freeing the tile if the player used it elsewhere. */
+function place(pos) {
+  const ch = P.words[ui.cur][pos], fixed = locked();
+  ui.slots[pos] = null;
+  let id = ui.tiles.findIndex((c, t) => c === ch && !ui.slots.includes(t));
+  if (id < 0) {
+    const from = ui.slots.findIndex((t, k) => t !== null && ui.tiles[t] === ch && !fixed.includes(k));
+    id = ui.slots[from]; ui.slots[from] = null;
+  }
+  ui.slots[pos] = id;
+}
+function check() {
+  ui.wrong = false;
+  if (ui.slots.includes(null)) return;
+  if (ui.slots.map(t => ui.tiles[t]).join('') === P.words[ui.cur]) solve(false);
+  else { ui.wrong = true; ui.shake = true; ui.note = 'Не то слово. Нажми на букву, чтобы убрать'; ui.good = false; }
+}
+function solve(shown) {
+  const i = ui.cur;
+  g.done.push(i); if (shown) { g.shown.push(i); g.hints += 2; }
+  save();
+  ui.note = i >= 4 ? P.links[i - 4] : ''; ui.good = true; ui.fresh = i;
+  if (finished()) { window.scrollTo(0, 0); return; }
+  // Stay in the same branch first, then follow the usual order.
+  const up = { 0: [1, 4], 1: [0, 4], 2: [3, 5], 3: [2, 5] }[i] || (i === 4 || i === 5 ? PARENTS[i] : []);
+  focusWord([...up, ...ORDER].find(k => !isDone(k) && isOpen(k)));
+}
+
+const act = {
+  node(v) {
+    const i = Number(v);
+    ui.note = ''; ui.good = false;
+    if (finished()) return;
+    if (!isOpen(i)) { const [a, b] = PARENTS[i]; ui.note = `Сначала отгадай слово ${a + 1} или ${b + 1}`; return; }
+    if (isDone(i)) { if (i >= 4) { ui.note = P.links[i - 4]; ui.good = true; } return; }
+    focusWord(i);
+  },
+  tile(v) {
+    const free = ui.slots.indexOf(null);
+    if (free < 0) return;
+    ui.slots[free] = Number(v); ui.note = ''; check();
+  },
+  slot(v) { const i = Number(v); if (!locked().includes(i)) { ui.slots[i] = null; ui.wrong = false; ui.note = ''; } },
+  clear() { const f = locked(); ui.slots = ui.slots.map((t, i) => (f.includes(i) ? t : null)); ui.wrong = false; ui.note = ''; },
+  letter() {
+    const w = P.words[ui.cur], f = locked(), free = [...w].map((_, i) => i).filter(i => !f.includes(i));
+    if (free.length < 2) return;
+    const pos = free.find(i => ui.slots[i] === null || ui.tiles[ui.slots[i]] !== w[i]);
+    if (pos === undefined) return;
+    place(pos); g.open[ui.cur] = [...f, pos]; g.hints++; save(); ui.note = ''; check();
+  },
+  refine() { g.refine = true; g.hints++; save(); },
+  show() { if (!ui.ask) { ui.ask = true; return; } solve(true); },
+  prev() { load(idx - 1); }, next() { load(idx + 1); window.scrollTo(0, 0); },
+  again() { g = fresh(); save(); load(idx); window.scrollTo(0, 0); },
+};
+
+function treeView() {
+  // Line ends in percent of the tree box: columns 12.5/37.5/62.5/87.5, pairs 25/75, centre 50.
+  const line = (from, x1, y1, x2, y2) => `<path class="${COLOR[from]}${isDone(from) || finished() ? ' on' : ''}" d="M${x1} ${y1} C${x1} ${(y1 + y2) / 2} ${x2} ${(y1 + y2) / 2} ${x2} ${y2}"/>`;
+  const lines = line(0, 12.5, 23, 25, 37) + line(1, 37.5, 23, 25, 37) + line(2, 62.5, 23, 75, 37) + line(3, 87.5, 23, 75, 37) + line(4, 25, 59, 50, 73) + line(5, 75, 59, 50, 73);
+  const node = i => {
+    const w = P.words[i], done = isDone(i) || finished(), open = isOpen(i) || done, f = g.open[i] || [];
+    const text = done ? w : open ? `<span class="dots">${[...w].map((c, k) => (f.includes(k) ? c : '·')).join('')}</span>` : '🔒';
+    const label = `Слово ${i + 1}: ${done ? w : open ? `${w.length} букв, не отгадано` : 'пока закрыто'}`;
+    return `<button class="node n${i} ${COLOR[i]}${done ? ' done' : ''}${open ? '' : ' locked'}${!finished() && ui.cur === i ? ' active' : ''}${ui.fresh === i ? ' fresh' : ''}${w.length > 6 ? ' long' : ''}" data-a="node" data-v="${i}" aria-label="${esc(label)}"><i>${i + 1}</i>${text}</button>`;
+  };
+  return `<div class="tree"><svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">${lines}</svg>${P.words.map((_, i) => node(i)).join('')}</div>`;
+}
+
+function askView() {
+  const i = ui.cur;
+  if (i < 4) return `<div class="ask"><small>Слово ${i + 1}</small><p>${esc(P.clues[i])}</p></div>`;
+  const chip = k => `<button class="${isDone(k) ? COLOR[k] : 'un'}" data-a="node" data-v="${k}">${isDone(k) ? esc(P.words[k]) : `слово ${k + 1}`}</button>`;
+  const [a, b] = PARENTS[i];
+  return `<div class="ask"><small>${i === 6 ? 'Главное слово: что объединяет эти два?' : `Слово ${i + 1}: что приходит на ум от этих двух?`}</small>
+    <div class="pair">${chip(a)}<span>+</span>${chip(b)}</div>${i !== 6 ? '' : g.refine ? `<p class="refine">${esc(P.refine)}</p>` : '<button class="btn text ask-more" data-a="refine">💡 Дать уточнение</button>'}</div>`;
+}
+
+function render() {
+  const head = `<div class="top"><a class="icon" href="./" aria-label="К обычной игре">${ICON.back}</a><h1>Семёрка</h1>
+    <div class="nav"><button class="icon" data-a="prev" aria-label="Предыдущая">${ICON.prev}</button>${idx + 1}/${data.length}<button class="icon" data-a="next" aria-label="Следующая">${ICON.next}</button></div></div>`;
+  let h = `<div class="screen play">${head}${treeView()}`;
+  if (finished()) {
+    const n = starCount();
+    h += `<div class="verdict ok" style="margin-top:4px">Главное слово найдено!</div><div class="stars" aria-label="Звёзд: ${n} из 3">${[1, 2, 3].map(k => `<span class="${k <= n ? 'on' : ''}">⭐</span>`).join('')}</div>` +
+      [4, 5, 6].map(i => { const [a, b] = PARENTS[i]; return `<div class="ex why ${COLOR[i]}"><b>${esc(P.words[a])} + ${esc(P.words[b])} = ${esc(P.words[i])}</b><p>${esc(P.links[i - 4])}</p></div>`; }).join('') +
+      `<div class="grow"></div><div class="bottom"><button class="btn filled wide" data-a="next">Следующая</button><button class="btn text wide" data-a="again">Сыграть ещё раз</button></div></div>`;
+  } else {
+    const f = locked(), w = P.words[ui.cur];
+    h += askView() + '<div class="grow"></div>' +
+      `<div class="slots${ui.wrong ? ' wrong' : ''}" id="slots" style="--n:${w.length}">` + ui.slots.map((t, i) =>
+        `<button class="slot${t !== null ? ' filled' : ''}${f.includes(i) ? ' locked' : ''}" data-a="slot" data-v="${i}" aria-label="Буква ${i + 1}">${t !== null ? ui.tiles[t] : ''}</button>`).join('') + '</div>' +
+      `<div class="msg${ui.good ? ' good' : ''}" role="status">${esc(ui.note)}</div>` +
+      `<div class="tiles" style="--cols:${ui.tiles.length / 2}">` + ui.tiles.map((c, i) => { const u = ui.slots.includes(i); return `<button class="tile${u ? ' used' : ''}" data-a="tile" data-v="${i}"${u ? ' disabled' : ''}>${c}</button>`; }).join('') + '</div>' +
+      `<div class="grow"></div><div class="actions">` +
+      `<button class="btn tonal" data-a="letter"${w.length - f.length < 2 ? ' disabled' : ''}>Буква</button>` +
+      '<button class="btn outline" data-a="clear">Стереть</button>' +
+      `<button class="btn text" data-a="show">${ui.ask ? 'Точно?' : 'Показать'}</button></div></div>`;
+  }
+  $app.innerHTML = h; ui.fresh = -1;
+  if (ui.shake) { ui.shake = false; const el = document.getElementById('slots'); if (el) el.classList.add('shake'); }
+}
+
+$app.addEventListener('click', e => {
+  const el = e.target.closest('[data-a]');
+  if (!el || el.disabled) return;
+  if (el.dataset.a !== 'show') ui.ask = false;
+  act[el.dataset.a](el.dataset.v);
+  render();
+});
+// Typing on a computer keyboard works like tapping tiles.
+document.addEventListener('keydown', e => {
+  if (!P || finished() || e.ctrlKey || e.metaKey || e.altKey) return;
+  if (e.key === 'Backspace') {
+    const f = locked(); let i = ui.slots.length - 1;
+    while (i >= 0 && (ui.slots[i] === null || f.includes(i))) i--;
+    if (i >= 0) { act.slot(i); render(); }
+    e.preventDefault(); return;
+  }
+  const c = e.key.toUpperCase();
+  const t = e.key.length === 1 ? ui.tiles.findIndex((x, i) => x === c && !ui.slots.includes(i)) : -1;
+  if (t >= 0) { act.tile(t); render(); }
+});
+
+fetch('data/seven_ru.json').then(r => r.json()).then(d => { data = d; load(Math.min(store.get('idx', 0), d.length - 1)); render(); })
+  .catch(() => { $app.innerHTML = '<div class="screen center muted">Не удалось загрузить слова. Проверь интернет</div>'; });
