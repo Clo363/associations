@@ -1,5 +1,5 @@
 /* Made by content/tools/build_web.py: don't edit here. */
-const CACHE = 'assoc-86902d0b7c';
+const CACHE = 'assoc-8676ebcf7c';
 const FILES = {
  "index.html": "abf218c2297233d0",
  "league.js": "a652ebb32fa2a6c3",
@@ -18,8 +18,8 @@ const FILES = {
  "seven.html": "a98782dacb56ed11",
  "seven.js": "c1b864e303b8d4e5",
  "seven.css": "2c1d803e6ef21907",
- "data/seven_words.json": "9b8d38bba1f07816",
- "data/seven_words_uk.json": "ba73962be5b3eb4f"
+ "data/seven_words.json": "bcb79ff0c212295e",
+ "data/seven_words_uk.json": "5f31cae181fdc40f"
 };
 const sum = async buf => [...new Uint8Array(await crypto.subtle.digest('SHA-256', new Uint8Array(buf).filter(b => b !== 13)))]
   .slice(0, 8).map(b => b.toString(16).padStart(2, '0')).join('');
