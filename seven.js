@@ -16,19 +16,20 @@ const ICON = {
   prev: svg('M15.4 7.4 14 6l-6 6 6 6 1.4-1.4L10.8 12z'), next: svg('M8.6 16.6 10 18l6-6-6-6-1.4 1.4L13.2 12z'),
 };
 
-/* Four sections, as in the main game: adults / kids, normal (1) / hard (3). */
-const SECTIONS = [['adult', 1], ['adult', 3], ['kids', 1], ['kids', 3]];
+/* Sections: adults normal (1) and hard (3); kids are one section (0 = all levels), ordered from easy to hard. */
+const SECTIONS = [['adult', 1], ['adult', 3], ['kids', 0]];
+const secName = i => AUD[SECTIONS[i][0]] + (SECTIONS[i][1] ? ' · ' + LEVEL[SECTIONS[i][1]] : '');
 const AUD = { adult: 'Взрослые', kids: 'Дети' }, LEVEL = { 1: 'Обычный', 3: 'Сложный' };
-const lvIcon = lv => `<svg class="lvi" viewBox="0 0 18 16" width="18" height="16"><rect x="2" y="9" width="5" height="7" rx="1"/><rect x="9" y="2" width="5" height="14" rx="1"${lv === 3 ? '' : ' opacity=".28"'}/></svg>`;
+const lvIcon = lv => !lv ? '' : `<svg class="lvi" viewBox="0 0 18 16" width="18" height="16"><rect x="2" y="9" width="5" height="7" rx="1"/><rect x="9" y="2" width="5" height="14" rx="1"${lv === 3 ? '' : ' opacity=".28"'}/></svg>`;
 let everything = [], data = [], sec = 0, menu = false;
 let idx = 0, P = null, g = null, ui = null;
-const inSection = i => everything.filter(x => x.aud === SECTIONS[i][0] && x.level === SECTIONS[i][1]);
+const inSection = i => everything.filter(x => x.aud === SECTIONS[i][0] && (!SECTIONS[i][1] || x.level === SECTIONS[i][1]));
 const solvedIn = i => inSection(i).filter(x => (store.get('p_' + x.id, {}).done || []).includes(6)).length;
 /** First visit: take the audience and level chosen in the main game. */
 function startSection() {
   const main = k => { try { return JSON.parse(localStorage.getItem('assoc.' + k)); } catch (e) { return null; } };
   const aud = main('aud') === 'kids' ? 'kids' : 'adult', lv = main('level') === 3 ? 3 : 1;
-  return store.get('sec', SECTIONS.findIndex(([a, l]) => a === aud && l === lv));
+  return Math.min(store.get('sec', aud === 'kids' ? 2 : lv === 3 ? 1 : 0), 2);
 }
 function openSection(i) {
   sec = SECTIONS[i] ? i : 0; store.set('sec', sec); data = inSection(sec);
@@ -41,7 +42,7 @@ function rng(seed) {
   return () => { a |= 0; a = (a + 0x6D2B79F5) | 0; let r = Math.imul(a ^ (a >>> 15), 1 | a); r = (r + Math.imul(r ^ (r >>> 7), 61 | r)) ^ r; return ((r ^ (r >>> 14)) >>> 0) / 4294967296; };
 }
 /** Leaves get up to 14 letters; links 18 and the main word 21, in three rows, so letters give less away.
-    Easy (kids, normal level): every word gets the short set. */
+    Easy (first half of the kids section): every word gets the short set. */
 function makeTiles(word, seed, i, easy) {
   const r = rng(seed), out = [...word];
   let n = !easy && i > 3 ? (i === 6 ? 21 : 18) : Math.min(14, Math.max(10, word.length + 5)); if ((easy || i < 4) && n % 2) n++;
@@ -67,7 +68,7 @@ function load(i) {
 function focusWord(i) {
   if (i === undefined) i = 6;
   ui.cur = i; ui.ask = false; ui.wrong = false;
-  ui.tiles = makeTiles(P.words[i], P.id + i, i, sec === 2);
+  ui.tiles = makeTiles(P.words[i], P.id + i, i, P.aud === 'kids' && P.level === 1);
   ui.slots = [...P.words[i]].map(() => null);
   for (const pos of g.open[i] || []) place(pos);
 }
@@ -184,8 +185,8 @@ function askView() {
 }
 
 function render() {
-  const head = `<div class="top"><a class="icon" href="./" aria-label="К обычной игре">${ICON.back}</a><button class="chip lvl" data-a="menu" aria-expanded="${menu}" aria-label="Семёрка. ${AUD[P.aud]}, уровень ${LEVEL[P.level]}. Сменить">${lvIcon(P.level)}<span>${AUD[P.aud]}</span> ▾</button>
-    ${menu ? '<div class="scrim" data-a="menu"></div><div class="lvmenu">' + SECTIONS.map(([a, l], i) => `<button class="${i === sec ? 'on' : ''}" data-a="section" data-v="${i}">${lvIcon(l)}<b>${AUD[a]} · ${LEVEL[l]}</b><small>${solvedIn(i)}/${inSection(i).length}</small></button>`).join('') + '</div>' : ''}<span class="grow"></span>
+  const head = `<div class="top"><a class="icon" href="./" aria-label="К обычной игре">${ICON.back}</a><button class="chip lvl" data-a="menu" aria-expanded="${menu}" aria-label="Семёрка. ${secName(sec)}. Сменить">${lvIcon(SECTIONS[sec][1])}<span>${AUD[P.aud]}</span> ▾</button>
+    ${menu ? '<div class="scrim" data-a="menu"></div><div class="lvmenu">' + SECTIONS.map(([a, l], i) => `<button class="${i === sec ? 'on' : ''}" data-a="section" data-v="${i}">${lvIcon(l)}<b>${secName(i)}</b><small>${solvedIn(i)}/${inSection(i).length}</small></button>`).join('') + '</div>' : ''}<span class="grow"></span>
     <div class="nav"><button class="icon" data-a="prev" aria-label="Предыдущая">${ICON.prev}</button>${idx + 1}/${data.length}<button class="icon" data-a="next" aria-label="Следующая">${ICON.next}</button></div></div>`;
   let h = `<div class="screen play">${head}${treeView()}`;
   if (finished()) {
