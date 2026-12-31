@@ -24,7 +24,13 @@ const lvIcon = lv => !lv ? '' : `<svg class="lvi" viewBox="0 0 18 16" width="18"
 let everything = [], data = [], sec = 0, menu = false;
 let idx = 0, P = null, g = null, ui = null;
 const inSection = i => everything.filter(x => x.aud === SECTIONS[i][0] && (!SECTIONS[i][1] || x.level === SECTIONS[i][1]));
-const solvedIn = i => inSection(i).filter(x => (store.get('p_' + x.id, {}).done || []).includes(6)).length;
+const solvedIn = i => inSection(i).filter(wasSolved).length;
+const wasSolved = x => (store.get('p_' + x.id, {}).done || []).includes(6);
+/** The first scheme from i on that is not finished yet, going round; i itself when all are finished. */
+function unsolvedFrom(i) {
+  for (let k = 0; k < data.length; k++) { const j = (i + k) % data.length; if (!wasSolved(data[j])) return j; }
+  return i % data.length;
+}
 /** First visit: take the audience and level chosen in the main game. */
 function startSection() {
   const main = k => { try { return JSON.parse(localStorage.getItem('assoc.' + k)); } catch (e) { return null; } };
@@ -33,7 +39,7 @@ function startSection() {
 }
 function openSection(i) {
   sec = SECTIONS[i] ? i : 0; store.set('sec', sec); data = inSection(sec);
-  load(Math.min(store.get('idx' + sec, 0), data.length - 1));
+  load(unsolvedFrom(Math.min(store.get('idx' + sec, 0), data.length - 1)));
 }
 
 function rng(seed) {
@@ -159,6 +165,7 @@ const act = {
   menu() { menu = !menu; },
   section(v) { menu = false; openSection(Number(v)); window.scrollTo(0, 0); },
   prev() { load(idx - 1); }, next() { load(idx + 1); window.scrollTo(0, 0); },
+  onward() { load(unsolvedFrom(idx + 1)); window.scrollTo(0, 0); },
   again() { g = fresh(); save(); load(idx); window.scrollTo(0, 0); },
 };
 
@@ -196,7 +203,7 @@ function render() {
       [4, 5, 6].map(i => `<div class="ex why ${COLOR[i]}"><div class="ex-text"><b>${esc(rated(i))} = ${esc(P.words[i])}</b><p>${esc(P.links[i - 4])}</p></div>${votesView(i)}</div>`).join('') +
       '<h2>Подсказки</h2>' +
       [0, 1, 2, 3].map(i => `<div class="ex why ${COLOR[i]}"><div class="ex-text"><b>${esc(P.words[i])}</b><p>${esc(P.clues[i])}</p></div>${votesView(i)}</div>`).join('') +
-      `<div class="grow"></div><div class="bottom"><button class="btn filled wide" data-a="next">Следующая</button><button class="btn text wide" data-a="again">Сыграть ещё раз</button></div></div>`;
+      `<div class="grow"></div><div class="bottom"><button class="btn filled wide" data-a="onward">Следующая</button><button class="btn text wide" data-a="again">Сыграть ещё раз</button></div></div>`;
   } else {
     const f = locked(), w = P.words[ui.cur];
     h += askView() + '<div class="grow"></div>' +
