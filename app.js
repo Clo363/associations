@@ -783,8 +783,7 @@ function levelChip(x) {
 function viewGame() {
   const x = t();
   const score = S.league ? leagueStats(S.lres).pts : S.score;
-  // "Seven" has Russian words only, so Ukrainian players don't see the switch.
-  const modes = S.lang === 'ru' ? '<nav class="modes"><b aria-current="page">Ассоциации</b><a href="seven.html">Семёрка</a></nav>' : '';
+  const modes = `<nav class="modes"><b aria-current="page">${esc(x.appName)}</b><a href="seven.html">${S.lang === 'uk' ? 'Сімка' : 'Семёрка'}</a></nav>`;
   let h = `<div class="screen">${modes}<div class="top"><span class="chip score">${ICON.star}${score}</span>` +
     (S.streak > 0 ? `<span class="chip streak">🔥 ${S.streak}</span>` : '') +
     levelChip(x) +

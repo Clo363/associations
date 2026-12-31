@@ -1,10 +1,10 @@
 /* Made by content/tools/build_web.py: don't edit here. */
-const CACHE = 'assoc-a83b0023dc';
+const CACHE = 'assoc-f301857d30';
 const FILES = {
  "index.html": "abf218c2297233d0",
  "league.js": "a652ebb32fa2a6c3",
  "update.js": "0d393074a421c16d",
- "app.js": "0726e881810228f7",
+ "app.js": "bfb594e5bd9866a8",
  "style.css": "444971a4209962c3",
  "manifest.webmanifest": "cdb979c5d0ecf4f1",
  "icons/apple-touch-icon.png": "51503bba64de481a",
@@ -16,9 +16,10 @@ const FILES = {
  "data/uk_adult.json": "1916d9a0a94ed734",
  "data/uk_kids.json": "3c078cccf4363c40",
  "seven.html": "a98782dacb56ed11",
- "seven.js": "e8b3e988957c4eb9",
+ "seven.js": "c1b864e303b8d4e5",
  "seven.css": "2c1d803e6ef21907",
- "data/seven_words.json": "f50433c5056e9263"
+ "data/seven_words.json": "f50433c5056e9263",
+ "data/seven_words_uk.json": "2f196cc4890d75b9"
 };
 const sum = async buf => [...new Uint8Array(await crypto.subtle.digest('SHA-256', new Uint8Array(buf).filter(b => b !== 13)))]
   .slice(0, 8).map(b => b.toString(16).padStart(2, '0')).join('');

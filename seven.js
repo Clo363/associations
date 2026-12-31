@@ -3,7 +3,33 @@
 const PARENTS = { 4: [0, 1], 5: [2, 3], 6: [4, 5] };
 const ORDER = [0, 1, 4, 2, 3, 5, 6];
 const COLOR = ['a', 'a', 'b', 'b', 'a', 'b', 'g'];
-const POOL = 'ОЕАИНТСРВЛКМДПУЯЫЬГЗБЧЙХЖШ';
+/* Language of the main game. Each language has its own words; progress is kept per scheme id ("uk-..." for Ukrainian). */
+const LANG = (() => { try { return JSON.parse(localStorage.getItem('assoc.lang')) === 'uk' ? 'uk' : 'ru'; } catch (e) { return 'ru'; } })();
+const POOL = { ru: 'ОЕАИНТСРВЛКМДПУЯЫЬГЗБЧЙХЖШ', uk: 'ОАНИІТСРВЛКМДПУЯЕЬГЗБЧЙХЖШЇЄ' }[LANG];
+const TXT = {
+  ru: {
+    seven: 'Семёрка', main: 'Ассоциации', aud: { adult: 'Взрослые', kids: 'Дети' }, level: { 1: 'Обычный', 3: 'Сложный' },
+    wrong: 'Не то слово. Нажми на букву, чтобы убрать', first: (a, b) => `Сначала отгадай слово ${a} или ${b}`,
+    like: 'Нравится', dislike: 'Не нравится', change: 'Сменить', prev: 'Предыдущая', next: 'Следующая', word: 'Слово', small: 'слово',
+    dots: n => `${n} букв, не отгадано`, closed: 'пока закрыто', askMain: 'Главное слово: что объединяет эти два?',
+    askLink: n => `Слово ${n}: что приходит на ум от этих двух?`, refine: 'Дать уточнение', found: 'Главное слово найдено!',
+    stars: n => `Звёзд: ${n} из 3`, links: 'Связи', rate: 'Оцени связи и подсказки: 👍 удачно, 👎 не очень', clues: 'Подсказки',
+    again: 'Сыграть ещё раз', letter: 'Буква', clear: 'Стереть', sure: 'Точно?', show: 'Показать',
+    noWords: 'Не удалось загрузить слова. Проверь интернет',
+  },
+  uk: {
+    seven: 'Сімка', main: 'Асоціації', aud: { adult: 'Дорослі', kids: 'Діти' }, level: { 1: 'Звичайний', 3: 'Складний' },
+    wrong: 'Не те слово. Натисни на літеру, щоб прибрати', first: (a, b) => `Спочатку відгадай слово ${a} або ${b}`,
+    like: 'Подобається', dislike: 'Не подобається', change: 'Змінити', prev: 'Попередня', next: 'Наступна', word: 'Слово', small: 'слово',
+    dots: n => `літер: ${n}, не відгадано`, closed: 'поки що закрито', askMain: 'Головне слово: що об’єднує ці два?',
+    askLink: n => `Слово ${n}: що спадає на думку від цих двох?`, refine: 'Дати уточнення', found: 'Головне слово знайдено!',
+    stars: n => `Зірок: ${n} із 3`, links: 'Зв’язки', rate: 'Оціни зв’язки та підказки: 👍 вдало, 👎 не дуже', clues: 'Підказки',
+    again: 'Зіграти ще раз', letter: 'Літера', clear: 'Стерти', sure: 'Точно?', show: 'Показати',
+    noWords: 'Не вдалося завантажити слова. Перевір інтернет',
+  },
+}[LANG];
+document.documentElement.lang = LANG; document.title = TXT.seven;
+const idxKey = i => (LANG === 'uk' ? 'uk_idx' : 'idx') + i;
 const $app = document.getElementById('app');
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const store = {
@@ -18,7 +44,7 @@ const ICON = {
 /* Sections: adults normal (1) and hard (3); kids are one section (0 = all levels), ordered from easy to hard. */
 const SECTIONS = [['adult', 1], ['adult', 3], ['kids', 0]];
 const secName = i => AUD[SECTIONS[i][0]] + (SECTIONS[i][1] ? ' · ' + LEVEL[SECTIONS[i][1]] : '');
-const AUD = { adult: 'Взрослые', kids: 'Дети' }, LEVEL = { 1: 'Обычный', 3: 'Сложный' };
+const AUD = TXT.aud, LEVEL = TXT.level;
 const lvIcon = lv => !lv ? '' : `<svg class="lvi" viewBox="0 0 18 16" width="18" height="16"><rect x="2" y="9" width="5" height="7" rx="1"/><rect x="9" y="2" width="5" height="14" rx="1"${lv === 3 ? '' : ' opacity=".28"'}/></svg>`;
 let everything = [], data = [], sec = 0, menu = false;
 let idx = 0, P = null, g = null, ui = null;
@@ -41,7 +67,7 @@ function startSection() {
 }
 function openSection(i) {
   sec = SECTIONS[i] ? i : 0; store.set('sec', sec); data = inSection(sec);
-  load(unsolvedFrom(Math.min(store.get('idx' + sec, 0), data.length - 1)));
+  load(unsolvedFrom(Math.min(store.get(idxKey(sec), 0), data.length - 1)));
 }
 
 function rng(seed) {
@@ -68,7 +94,7 @@ const finished = () => isDone(6);
 const starCount = () => (g.hints === 0 ? 3 : g.hints <= 3 ? 2 : 1);
 
 function load(i) {
-  idx = (i + data.length) % data.length; store.set('idx' + sec, idx);
+  idx = (i + data.length) % data.length; store.set(idxKey(sec), idx);
   P = data[idx]; g = Object.assign(fresh(), store.get('p_' + P.id, null));
   ui = { note: '', good: false, fresh: -1, ask: false };
   focusWord(ORDER.find(k => !isDone(k) && isOpen(k)));
@@ -96,7 +122,7 @@ function check() {
   ui.wrong = false;
   if (ui.slots.includes(null)) return;
   if (ui.slots.map(t => ui.tiles[t]).join('') === P.words[ui.cur]) solve(false);
-  else { ui.wrong = true; ui.shake = true; ui.note = 'Не то слово. Нажми на букву, чтобы убрать'; ui.good = false; }
+  else { ui.wrong = true; ui.shake = true; ui.note = TXT.wrong; ui.good = false; }
 }
 function solve(shown) {
   const i = ui.cur;
@@ -112,11 +138,12 @@ function solve(shown) {
 /* Likes and dislikes, as in the main game: 0-3 rate the text clues, 4-6 the links. They go to the same "feedback"
    collection; the answer is marked "7:" so that reports keep the two modes apart. Queued while offline. */
 const rated = i => (i < 4 ? P.clues[i] : PARENTS[i].map(k => P.words[k]).join(' + '));
-const voteOf = i => store.get('votes', {})[`${P.words[6]}|${P.words[i]}`] || 0;
+const voteKey = i => `${LANG === 'uk' ? 'uk:' : ''}${P.words[6]}|${P.words[i]}`;
+const voteOf = i => store.get('votes', {})[voteKey(i)] || 0;
 function castVote(i, v) {
-  const key = `${P.words[6]}|${P.words[i]}`, votes = store.get('votes', {}), pending = store.get('pending', {});
+  const key = voteKey(i), votes = store.get('votes', {}), pending = store.get('pending', {});
   votes[key] = votes[key] === v ? 0 : v; // tapping the same thumb again withdraws the vote
-  pending[key] = { base: 'ru_' + P.aud, answer: '7:' + P.words[6], i, clue: `${P.words[i]}: ${rated(i)}`, vote: votes[key] };
+  pending[key] = { base: LANG + '_' + P.aud, answer: '7:' + P.words[6], i, clue: `${P.words[i]}: ${rated(i)}`, vote: votes[key] };
   store.set('votes', votes); store.set('pending', pending);
   flushVotes();
 }
@@ -136,7 +163,7 @@ async function flushVotes() {
 }
 window.addEventListener('online', flushVotes);
 const votesView = i => { const v = voteOf(i), b = (d, face, name) => `<button class="vote${v === d ? ' on' : ''}" data-a="vote" data-v="${i}:${d}" aria-label="${name}" aria-pressed="${v === d}">${face}</button>`;
-  return `<div class="ex-vote">${b(1, '👍', 'Нравится')}${b(-1, '👎', 'Не нравится')}</div>`; };
+  return `<div class="ex-vote">${b(1, '👍', TXT.like)}${b(-1, '👎', TXT.dislike)}</div>`; };
 
 const act = {
   vote(v) { const [i, d] = v.split(':').map(Number); castVote(i, d); },
@@ -144,7 +171,7 @@ const act = {
     const i = Number(v);
     ui.note = ''; ui.good = false;
     if (finished()) return;
-    if (!isOpen(i)) { const [a, b] = PARENTS[i]; ui.note = `Сначала отгадай слово ${a + 1} или ${b + 1}`; return; }
+    if (!isOpen(i)) { const [a, b] = PARENTS[i]; ui.note = TXT.first(a + 1, b + 1); return; }
     if (isDone(i)) { if (i >= 4) { ui.note = P.links[i - 4]; ui.good = true; } return; }
     focusWord(i);
   },
@@ -178,7 +205,7 @@ function treeView() {
   const node = i => {
     const w = P.words[i], done = isDone(i) || finished(), open = isOpen(i) || done, f = g.open[i] || [];
     const text = done ? w : open ? `<span class="dots">${[...w].map((c, k) => (f.includes(k) ? c : '·')).join('')}</span>` : '🔒';
-    const label = `Слово ${i + 1}: ${done ? w : open ? `${w.length} букв, не отгадано` : 'пока закрыто'}`;
+    const label = `${TXT.word} ${i + 1}: ${done ? w : open ? TXT.dots(w.length) : TXT.closed}`;
     return `<button class="node n${i} ${COLOR[i]}${done ? ' done' : ''}${open ? '' : ' locked'}${!finished() && ui.cur === i ? ' active' : ''}${ui.fresh === i ? ' fresh' : ''}${w.length > (i < 4 ? 5 : 6) ? ' long' : ''}" data-a="node" data-v="${i}" aria-label="${esc(label)}"><i>${i + 1}</i>${text}</button>`;
   };
   return `<div class="tree"><svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">${lines}</svg>${P.words.map((_, i) => node(i)).join('')}</div>`;
@@ -186,37 +213,37 @@ function treeView() {
 
 function askView() {
   const i = ui.cur;
-  if (i < 4) return `<div class="ask"><small>Слово ${i + 1}</small><p>${esc(P.clues[i])}</p></div>`;
-  const chip = k => `<button class="${isDone(k) ? COLOR[k] : 'un'}" data-a="node" data-v="${k}">${isDone(k) ? esc(P.words[k]) : `слово ${k + 1}`}</button>`;
+  if (i < 4) return `<div class="ask"><small>${TXT.word} ${i + 1}</small><p>${esc(P.clues[i])}</p></div>`;
+  const chip = k => `<button class="${isDone(k) ? COLOR[k] : 'un'}" data-a="node" data-v="${k}">${isDone(k) ? esc(P.words[k]) : `${TXT.small} ${k + 1}`}</button>`;
   const [a, b] = PARENTS[i];
-  return `<div class="ask"><small>${i === 6 ? 'Главное слово: что объединяет эти два?' : `Слово ${i + 1}: что приходит на ум от этих двух?`}</small>
-    <div class="pair">${chip(a)}<span>+</span>${chip(b)}</div>${i !== 6 ? '' : g.refine ? `<p class="refine">${esc(P.refine)}</p>` : '<button class="btn text ask-more" data-a="refine">💡 Дать уточнение</button>'}</div>`;
+  return `<div class="ask"><small>${i === 6 ? TXT.askMain : TXT.askLink(i + 1)}</small>
+    <div class="pair">${chip(a)}<span>+</span>${chip(b)}</div>${i !== 6 ? '' : g.refine ? `<p class="refine">${esc(P.refine)}</p>` : `<button class="btn text ask-more" data-a="refine">💡 ${TXT.refine}</button>`}</div>`;
 }
 
 function render() {
-  const head = `<nav class="modes"><a href="./">Ассоциации</a><b aria-current="page">Семёрка</b></nav><div class="top"><button class="chip lvl" data-a="menu" aria-expanded="${menu}" aria-label="Семёрка. ${secName(sec)}. Сменить">${lvIcon(SECTIONS[sec][1])}<span>${AUD[P.aud]}</span> ▾</button>
+  const head = `<nav class="modes"><a href="./">${TXT.main}</a><b aria-current="page">${TXT.seven}</b></nav><div class="top"><button class="chip lvl" data-a="menu" aria-expanded="${menu}" aria-label="${TXT.seven}. ${secName(sec)}. ${TXT.change}">${lvIcon(SECTIONS[sec][1])}<span>${AUD[P.aud]}</span> ▾</button>
     ${menu ? '<div class="scrim" data-a="menu"></div><div class="lvmenu">' + SECTIONS.map(([a, l], i) => `<button class="${i === sec ? 'on' : ''}" data-a="section" data-v="${i}">${lvIcon(l)}<b>${secName(i)}</b><small>${solvedIn(i)}/${inSection(i).length}</small></button>`).join('') + '</div>' : ''}<span class="grow"></span>
-    <div class="nav"><button class="icon" data-a="prev" aria-label="Предыдущая">${ICON.prev}</button>${idx + 1}/${data.length}<button class="icon" data-a="next" aria-label="Следующая">${ICON.next}</button></div></div>`;
+    <div class="nav"><button class="icon" data-a="prev" aria-label="${TXT.prev}">${ICON.prev}</button>${idx + 1}/${data.length}<button class="icon" data-a="next" aria-label="${TXT.next}">${ICON.next}</button></div></div>`;
   let h = `<div class="screen play">${head}${treeView()}`;
   if (finished()) {
     const n = starCount();
-    h += `<div class="verdict ok" style="margin-top:4px">Главное слово найдено!</div><div class="stars" aria-label="Звёзд: ${n} из 3">${[1, 2, 3].map(k => `<span class="${k <= n ? 'on' : ''}">⭐</span>`).join('')}</div>` +
-      '<h2>Связи</h2><p class="hint">Оцени связи и подсказки: 👍 удачно, 👎 не очень</p>' +
+    h += `<div class="verdict ok" style="margin-top:4px">${TXT.found}</div><div class="stars" aria-label="${TXT.stars(n)}">${[1, 2, 3].map(k => `<span class="${k <= n ? 'on' : ''}">⭐</span>`).join('')}</div>` +
+      `<h2>${TXT.links}</h2><p class="hint">${TXT.rate}</p>` +
       [4, 5, 6].map(i => `<div class="ex why ${COLOR[i]}"><div class="ex-text"><b>${esc(rated(i))} = ${esc(P.words[i])}</b><p>${esc(P.links[i - 4])}</p></div>${votesView(i)}</div>`).join('') +
-      '<h2>Подсказки</h2>' +
+      `<h2>${TXT.clues}</h2>` +
       [0, 1, 2, 3].map(i => `<div class="ex why ${COLOR[i]}"><div class="ex-text"><b>${esc(P.words[i])}</b><p>${esc(P.clues[i])}</p></div>${votesView(i)}</div>`).join('') +
-      `<div class="grow"></div><div class="bottom"><button class="btn filled wide" data-a="onward">Следующая</button><button class="btn text wide" data-a="again">Сыграть ещё раз</button></div></div>`;
+      `<div class="grow"></div><div class="bottom"><button class="btn filled wide" data-a="onward">${TXT.next}</button><button class="btn text wide" data-a="again">${TXT.again}</button></div></div>`;
   } else {
     const f = locked(), w = P.words[ui.cur];
     h += askView() + '<div class="grow"></div>' +
       `<div class="slots${ui.wrong ? ' wrong' : ''}" id="slots" style="--n:${w.length}">` + ui.slots.map((t, i) =>
-        `<button class="slot${t !== null ? ' filled' : ''}${f.includes(i) ? ' locked' : ''}" data-a="slot" data-v="${i}" aria-label="Буква ${i + 1}">${t !== null ? ui.tiles[t] : ''}</button>`).join('') + '</div>' +
+        `<button class="slot${t !== null ? ' filled' : ''}${f.includes(i) ? ' locked' : ''}" data-a="slot" data-v="${i}" aria-label="${TXT.letter} ${i + 1}">${t !== null ? ui.tiles[t] : ''}</button>`).join('') + '</div>' +
       `<div class="msg${ui.good ? ' good' : ''}" role="status">${esc(ui.note)}</div>` +
       `<div class="tiles${ui.tiles.length > 14 ? ' many' : ''}" style="--cols:${ui.tiles.length / (ui.tiles.length > 14 ? 3 : 2)}">` + ui.tiles.map((c, i) => { const u = ui.slots.includes(i); return `<button class="tile${u ? ' used' : ''}" data-a="tile" data-v="${i}"${u ? ' disabled' : ''}>${c}</button>`; }).join('') + '</div>' +
       `<div class="grow"></div><div class="actions">` +
-      `<button class="btn tonal" data-a="letter"${w.length - f.length < 2 ? ' disabled' : ''}>Буква</button>` +
-      '<button class="btn outline" data-a="clear">Стереть</button>' +
-      `<button class="btn text" data-a="show">${ui.ask ? 'Точно?' : 'Показать'}</button></div></div>`;
+      `<button class="btn tonal" data-a="letter"${w.length - f.length < 2 ? ' disabled' : ''}>${TXT.letter}</button>` +
+      `<button class="btn outline" data-a="clear">${TXT.clear}</button>` +
+      `<button class="btn text" data-a="show">${ui.ask ? TXT.sure : TXT.show}</button></div></div>`;
   }
   $app.innerHTML = h; ui.fresh = -1;
   if (ui.shake) { ui.shake = false; const el = document.getElementById('slots'); if (el) el.classList.add('shake'); }
@@ -239,9 +266,9 @@ document.addEventListener('keydown', e => {
     e.preventDefault(); return;
   }
   const c = e.key.toUpperCase();
-  const t = e.key.length === 1 ? ui.tiles.findIndex((x, i) => x === c && !ui.slots.includes(i)) : -1;
-  if (t >= 0) { act.tile(t); render(); }
+  const k = e.key.length === 1 ? ui.tiles.findIndex((x, i) => x === c && !ui.slots.includes(i)) : -1;
+  if (k >= 0) { act.tile(k); render(); }
 });
 
-fetch('data/seven_words.json').then(r => r.json()).then(d => { everything = d; openSection(startSection()); render(); flushVotes(); Updates.start(() => !finished() && !menu && ui.slots.filter(x => x !== null).length === locked().length); })
-  .catch(() => { $app.innerHTML = '<div class="screen center muted">Не удалось загрузить слова. Проверь интернет</div>'; });
+fetch(LANG === 'uk' ? 'data/seven_words_uk.json' : 'data/seven_words.json').then(r => r.json()).then(d => { everything = d; openSection(startSection()); render(); flushVotes(); Updates.start(() => !finished() && !menu && ui.slots.filter(x => x !== null).length === locked().length); })
+  .catch(() => { $app.innerHTML = `<div class="screen center muted">${TXT.noWords}</div>`; });
