@@ -12,7 +12,6 @@ const store = {
 };
 const svg = d => `<svg viewBox="0 0 24 24"><path d="${d}"/></svg>`;
 const ICON = {
-  back: svg('M20 11H7.8l5.6-5.6L12 4l-8 8 8 8 1.4-1.4L7.8 13H20z'),
   prev: svg('M15.4 7.4 14 6l-6 6 6 6 1.4-1.4L10.8 12z'), next: svg('M8.6 16.6 10 18l6-6-6-6-1.4 1.4L13.2 12z'),
 };
 
@@ -35,7 +34,10 @@ function unsolvedFrom(i) {
 function startSection() {
   const main = k => { try { return JSON.parse(localStorage.getItem('assoc.' + k)); } catch (e) { return null; } };
   const aud = main('audience') === 'kids' ? 'kids' : 'adult', lv = main('level') === 3 ? 3 : 1;
-  return Math.min(store.get('sec', aud === 'kids' ? 2 : lv === 3 ? 1 : 0), 2);
+  // Follow the main game when adults/kids was switched there since the last visit.
+  const same = store.get('mainAud', aud) === aud; store.set('mainAud', aud);
+  const first = aud === 'kids' ? 2 : lv === 3 ? 1 : 0;
+  return same ? Math.min(store.get('sec', first), 2) : first;
 }
 function openSection(i) {
   sec = SECTIONS[i] ? i : 0; store.set('sec', sec); data = inSection(sec);
@@ -165,7 +167,7 @@ const act = {
   menu() { menu = !menu; },
   section(v) { menu = false; openSection(Number(v)); window.scrollTo(0, 0); },
   prev() { load(idx - 1); }, next() { load(idx + 1); window.scrollTo(0, 0); },
-  onward() { load(unsolvedFrom(idx + 1)); window.scrollTo(0, 0); },
+  onward() { load(unsolvedFrom(idx + 1)); window.scrollTo(0, 0); Updates.apply(); },
   again() { g = fresh(); save(); load(idx); window.scrollTo(0, 0); },
 };
 
@@ -192,7 +194,7 @@ function askView() {
 }
 
 function render() {
-  const head = `<div class="top"><a class="icon" href="./" aria-label="К обычной игре">${ICON.back}</a><button class="chip lvl" data-a="menu" aria-expanded="${menu}" aria-label="Семёрка. ${secName(sec)}. Сменить">${lvIcon(SECTIONS[sec][1])}<span>${AUD[P.aud]}</span> ▾</button>
+  const head = `<nav class="modes"><a href="./">Ассоциации</a><b aria-current="page">Семёрка</b></nav><div class="top"><button class="chip lvl" data-a="menu" aria-expanded="${menu}" aria-label="Семёрка. ${secName(sec)}. Сменить">${lvIcon(SECTIONS[sec][1])}<span>${AUD[P.aud]}</span> ▾</button>
     ${menu ? '<div class="scrim" data-a="menu"></div><div class="lvmenu">' + SECTIONS.map(([a, l], i) => `<button class="${i === sec ? 'on' : ''}" data-a="section" data-v="${i}">${lvIcon(l)}<b>${secName(i)}</b><small>${solvedIn(i)}/${inSection(i).length}</small></button>`).join('') + '</div>' : ''}<span class="grow"></span>
     <div class="nav"><button class="icon" data-a="prev" aria-label="Предыдущая">${ICON.prev}</button>${idx + 1}/${data.length}<button class="icon" data-a="next" aria-label="Следующая">${ICON.next}</button></div></div>`;
   let h = `<div class="screen play">${head}${treeView()}`;
@@ -241,5 +243,5 @@ document.addEventListener('keydown', e => {
   if (t >= 0) { act.tile(t); render(); }
 });
 
-fetch('data/seven_words.json').then(r => r.json()).then(d => { everything = d; openSection(startSection()); render(); flushVotes(); })
+fetch('data/seven_words.json').then(r => r.json()).then(d => { everything = d; openSection(startSection()); render(); flushVotes(); Updates.start(() => !finished() && !menu && ui.slots.filter(x => x !== null).length === locked().length); })
   .catch(() => { $app.innerHTML = '<div class="screen center muted">Не удалось загрузить слова. Проверь интернет</div>'; });

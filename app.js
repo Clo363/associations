@@ -783,7 +783,9 @@ function levelChip(x) {
 function viewGame() {
   const x = t();
   const score = S.league ? leagueStats(S.lres).pts : S.score;
-  let h = `<div class="screen"><div class="top"><span class="chip score">${ICON.star}${score}</span>` +
+  // "Seven" has Russian words only, so Ukrainian players don't see the switch.
+  const modes = S.lang === 'ru' ? '<nav class="modes"><b aria-current="page">Ассоциации</b><a href="seven.html">Семёрка</a></nav>' : '';
+  let h = `<div class="screen">${modes}<div class="top"><span class="chip score">${ICON.star}${score}</span>` +
     (S.streak > 0 ? `<span class="chip streak">🔥 ${S.streak}</span>` : '') +
     levelChip(x) +
     (S.league
@@ -1050,7 +1052,7 @@ const actions = {
   letter: revealLetter,
   giveup: () => { S.dialog = 'giveup'; },
   confirmGiveUp: () => { S.dialog = null; giveUp(); },
-  next: () => { S.result = null; S.screen = 'game'; loadCurrent(); },
+  next: () => { S.result = null; S.screen = 'game'; loadCurrent(); Updates.apply(); },
   vote: v => { const [i, d] = v.split(':').map(Number); castVote(i, d); },
   settings: () => { S.screen = 'settings'; window.scrollTo(0, 0); },
   back: () => {
@@ -1163,6 +1165,5 @@ if (inviteCode && !(S.league && S.league.code === inviteCode)) {
   render();
 }
 
-if ('serviceWorker' in navigator && location.protocol !== 'file:') {
-  navigator.serviceWorker.register('sw.js').catch(() => {});
-}
+Updates.start(() => !S.invite && !S.dialog && !S.busy &&
+  (S.screen === 'game' ? S.slots.filter(x => x !== null).length === S.locked.size : S.screen === 'onboard' && !S.onboardLang));

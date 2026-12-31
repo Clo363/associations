@@ -5,7 +5,7 @@
 }
 .top .chip.lvl { min-height: 40px; font-size: 14px; white-space: nowrap; }
 .top .grow { min-height: 0; }
-.top .lvmenu { left: 36px; min-width: 250px; }
+.top .lvmenu { min-width: 250px; }
 .top .lvmenu button { min-height: 48px; }
 .top .nav { display: flex; align-items: center; font-weight: 700; color: var(--on-sv); }
 .top .nav .icon { width: 40px; }
@@ -48,9 +48,10 @@
 .stars span { opacity: .22; filter: grayscale(1); } .stars span.on { opacity: 1; filter: none; }
 .why { border-left: 6px solid; }
 .why.a { border-color: var(--a-line); } .why.b { border-color: var(--b-line); } .why.g { border-color: var(--g-line); }
-@media (min-height: 760px) { .tree { gap: 32px 8px; margin-top: 12px; } .node { height: 58px; } .node.n6 { height: 70px; } .ask { min-height: 96px; } }
-@media (max-height: 700px) { .tree { gap: 14px 8px; margin-bottom: 8px; } .node { height: 38px; } .node.n6 { height: 46px; } .ask { min-height: 70px; padding: 6px 12px; } .ask-more { padding-top: 2px; } .play .slots { margin-top: 6px; } .play .msg { min-height: 22px; } .play .actions { padding: 8px 0; } }
+@media (min-height: 810px) { .tree { gap: 32px 8px; margin-top: 12px; } .node { height: 58px; } .node.n6 { height: 70px; } .ask { min-height: 96px; } }
+@media (max-height: 755px) { .tree { gap: 14px 8px; margin-bottom: 8px; } .node { height: 38px; } .node.n6 { height: 46px; } .ask { min-height: 70px; padding: 6px 12px; } .ask-more { padding-top: 2px; } .play .slots { margin-top: 6px; } .play .msg { min-height: 22px; } .play .actions { padding: 8px 0; } }
 @media (prefers-reduced-motion: reduce) { .node.fresh, .shake { animation: none; } }
 .ask-more { align-self: center; padding: 6px 12px 0; }
 .tiles.many { gap: 7px; grid-template-columns: repeat(var(--cols), minmax(0, 46px)); }
-@media (max-height: 700px) { .tiles.many { gap: 6px; grid-template-columns: repeat(var(--cols), minmax(0, 40px)); } }
+@media (max-height: 755px) { .tiles.many { gap: 6px; grid-template-columns: repeat(var(--cols), minmax(0, 40px)); } }
+@media (max-height: 660px) { .tree { gap: 10px 8px; margin: 4px 0 6px; } .node { height: 36px; } .node.n6 { height: 42px; } }

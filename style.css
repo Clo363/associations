@@ -209,3 +209,12 @@ h2 { font-size: 18px; margin: 20px 0 8px; }
 .lvmenu button small { color: var(--on-sv); }
 .lvmenu button.on { background: var(--pc); color: var(--on-pc); }
 @media (max-width: 400px) { .top .aud { display: none; } .top .icon[data-a="league"] { margin-left: auto; } }
+
+/* switch between the two modes, at the top of both pages */
+.modes { display: flex; margin-top: 8px; padding: 3px; border-radius: 99px; background: var(--sv); }
+.modes > * { flex: 1; padding: 7px 0; border-radius: 99px; text-align: center; font-size: 14px; font-weight: 600; line-height: 20px; color: var(--on-sv); text-decoration: none; }
+.modes b { background: var(--surface); color: var(--primary); font-weight: 700; box-shadow: 0 1px 2px rgba(0,0,0,.14); }
+.modes + .top { padding-top: 2px; min-height: 46px; }
+@media (max-height: 755px) { .modes { margin-top: 4px; } .modes > * { padding: 4px 0; } .modes + .top { min-height: 44px; } }
+.chip { white-space: nowrap; }
+@media (max-width: 400px) { .top:has(.streak) { gap: 4px; } .top:has(.streak) .chip { padding: 6px 8px; gap: 4px; } .top:has(.streak) .icon { width: 40px; } }
