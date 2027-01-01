@@ -21,7 +21,7 @@
 .node.n4 { grid-column: 1 / 3; } .node.n5 { grid-column: 3 / 5; } .node.n6 { grid-column: 1 / 5; height: 58px; }
 .node.n4, .node.n5 { margin: 0 18%; font-size: 16px; }
 .node.n6 { margin: 0 22%; font-size: 20px; letter-spacing: 1px; }
-.node.long { font-size: 11.5px; letter-spacing: -.3px; } .node.n4.long, .node.n5.long { font-size: 14px; }
+.node.long { font-size: 11.5px; letter-spacing: -.3px; } .node.xlong { font-size: 10.5px; letter-spacing: -.4px; } .node.n4.long, .node.n5.long { font-size: 14px; }
 .node.n6.long { font-size: 19px; letter-spacing: 0; }
 .node.a { border-color: var(--a-line); } .node.b { border-color: var(--b-line); } .node.g { border-color: var(--g-line); }
 .node.locked { border-style: dashed; border-color: var(--outline); background: var(--bg); }

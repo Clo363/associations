@@ -206,7 +206,7 @@ function treeView() {
     const w = P.words[i], done = isDone(i) || finished(), open = isOpen(i) || done, f = g.open[i] || [];
     const text = done ? w : open ? `<span class="dots">${[...w].map((c, k) => (f.includes(k) ? c : '·')).join('')}</span>` : '🔒';
     const label = `${TXT.word} ${i + 1}: ${done ? w : open ? TXT.dots(w.length) : TXT.closed}`;
-    return `<button class="node n${i} ${COLOR[i]}${done ? ' done' : ''}${open ? '' : ' locked'}${!finished() && ui.cur === i ? ' active' : ''}${ui.fresh === i ? ' fresh' : ''}${w.length > (i < 4 ? 5 : 6) ? ' long' : ''}" data-a="node" data-v="${i}" aria-label="${esc(label)}"><i>${i + 1}</i>${text}</button>`;
+    return `<button class="node n${i} ${COLOR[i]}${done ? ' done' : ''}${open ? '' : ' locked'}${!finished() && ui.cur === i ? ' active' : ''}${ui.fresh === i ? ' fresh' : ''}${w.length > (i < 4 ? 5 : 6) ? ' long' : ''}${i < 4 && w.length > 7 ? ' xlong' : ''}" data-a="node" data-v="${i}" aria-label="${esc(label)}"><i>${i + 1}</i>${text}</button>`;
   };
   return `<div class="tree"><svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">${lines}</svg>${P.words.map((_, i) => node(i)).join('')}</div>`;
 }
